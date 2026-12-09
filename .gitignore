@@ -1,0 +1,6 @@
+.DS_Store
+dist/
+node_modules/
+rust-core/target/
+*.crx
+*.pem

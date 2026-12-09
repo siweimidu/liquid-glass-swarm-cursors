@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>液态玻璃 · 游标重塑 — 光学与音效设置</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f8fafc'/%3E%3Cstop offset='1' stop-color='%2394a3b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 8l14 7-6 2-2 6z' fill='%23ffffff' fill-opacity='.9'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Microsoft YaHei UI", system-ui, sans-serif;
+    --page-bg: radial-gradient(circle at 12% 10%, #e9f1fb 0%, #f5f7fa 45%, #eef1f5 100%);
+    --card-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.84), rgba(247, 249, 252, 0.64));
+    --card-border: rgba(15, 23, 42, 0.08);
+    --card-rim: rgba(255, 255, 255, 0.94);
+    --fg: #1d1d1f;
+    --text-sub: #5c6370;
+    --line: rgba(15, 23, 42, 0.09);
+    --chip: rgba(255, 255, 255, 0.66);
+    --accent: #0a84ff;
+    --accent-soft: rgba(10, 132, 255, 0.14);
+    --accent-rim: rgba(10, 132, 255, 0.36);
+    --switch-off: rgba(120, 120, 128, 0.24);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page-bg: radial-gradient(circle at 14% 8%, #1c2432 0%, #101318 52%, #0c0e12 100%);
+      --card-bg: linear-gradient(155deg, rgba(42, 46, 56, 0.74), rgba(24, 27, 34, 0.62));
+      --card-border: rgba(255, 255, 255, 0.12);
+      --card-rim: rgba(255, 255, 255, 0.22);
+      --fg: #f5f5f7;
+      --text-sub: #a3b0c4;
+      --line: rgba(255, 255, 255, 0.11);
+      --chip: rgba(255, 255, 255, 0.08);
+      --accent: #409cff;
+      --accent-soft: rgba(64, 156, 255, 0.2);
+      --accent-rim: rgba(64, 156, 255, 0.46);
+      --switch-off: rgba(120, 120, 128, 0.36);
+    }
+  }
+  * { box-sizing: border-box; }
+  html {
+    min-height: 100%;
+    background: var(--page-bg);
+    background-attachment: fixed;
+  }
+  body {
+    margin: 0 auto;
+    padding: 24px 24px 32px;
+    min-width: 420px;
+    max-width: 580px;
+    min-height: 100vh;
+    font: 13px/1.5 var(--font);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+  }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 16.5px; font-weight: 600; letter-spacing: -0.015em; }
+  .pill-tag {
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    border: 1px solid var(--card-border);
+    box-shadow: inset 0 1px 0 var(--card-rim);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-sub);
+  }
+  .panel {
+    position: relative;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--card-bg);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid var(--card-border);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.12), inset 0 1.5px 2px var(--card-rim), inset 0 -1px 2px rgba(255, 255, 255, 0.22);
+    margin-bottom: 14px;
+  }
+  fieldset { margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; margin-bottom: 10px; font-size: 12.5px; font-weight: 600; color: var(--fg); }
+  .seg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .seg-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .seg {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    background: var(--chip);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    text-align: center;
+    transition: border-color .16s ease, background .16s ease;
+  }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg strong { font-size: 12.5px; font-weight: 600; color: var(--fg); }
+  .seg small { font-size: 11px; color: var(--text-sub); }
+  .seg:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-rim); }
+  .seg:has(input:checked) strong { color: var(--accent); }
+  .seg:has(input:checked) small { color: var(--accent); opacity: 0.9; }
+  .toggles { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .chk { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0; cursor: pointer; }
+  .chk span { font-weight: 500; color: var(--fg); }
+  .chk small { display: block; color: var(--text-sub); font-size: 11.5px; }
+  .switch { position: relative; flex: 0 0 auto; width: 38px; height: 22px; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 2; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--switch-off);
+    border: 1px solid var(--line);
+    transition: background .2s ease, border-color .2s ease;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    transition: transform .2s cubic-bezier(.2, .8, .2, 1);
+  }
+  .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(16px); }
+  .switch input:disabled + .slider { opacity: 0.42; }
+  .opt {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--chip);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color .16s ease, background .16s ease;
+  }
+  .opt:last-of-type { margin-bottom: 0; }
+  .opt:has(input:checked) { border-color: var(--accent-rim); background: var(--accent-soft); }
+  .opt input { margin: 3px 0 0; accent-color: var(--accent); }
+  .opt span { color: var(--fg); font-weight: 500; }
+  .opt small { display: block; color: var(--text-sub); font-weight: 400; margin-top: 2px; }
+  #sites { margin: 8px 0 10px 26px; }
+  #add { display: flex; gap: 6px; }
+  #host {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--fg);
+    font: inherit;
+    outline: none;
+  }
+  #host:focus { border-color: var(--accent); }
+  button {
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--chip);
+    color: var(--fg);
+    font: 500 12px/1 var(--font);
+    cursor: pointer;
+  }
+  #add button { background: var(--accent-soft); border-color: var(--accent-rim); color: var(--accent); font-weight: 600; }
+  #list { list-style: none; margin: 8px 0 0; padding: 0; }
+  #list li { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  #list li:last-child { border-bottom: 0; }
+  #list .empty { color: var(--text-sub); }
+  .note { margin: 4px 2px 0; color: var(--text-sub); font-size: 11.5px; line-height: 1.5; }
+  #status { min-height: 1.45em; margin: 8px 2px 0; font-weight: 500; color: var(--accent); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>液态玻璃 · 游标重塑</h1>
+  <span class="pill-tag">光学与双音频设置</span>
+</header>
+
+<div class="panel">
+  <fieldset>
+    <legend>液态玻璃材质预设</legend>
+    <div class="seg-row" role="radiogroup" aria-label="液态玻璃材质预设">
+      <label class="seg"><input type="radio" name="preset" value="clear" checked><strong>水晶通透</strong><small>高净度折射</small></label>
+      <label class="seg"><input type="radio" name="preset" value="frosted"><strong>柔雾磨砂</strong><small>柔和漫反射</small></label>
+      <label class="seg"><input type="radio" name="preset" value="minimal"><strong>极简无尺</strong><small>隐藏标尺</small></label>
+    </div>
+
+    <legend>表面光影极性</legend>
+    <div class="seg-row" role="radiogroup" aria-label="表面光影极性">
+      <label class="seg"><input type="radio" name="theme" value="auto" checked><strong>自动适配</strong><small>随网页明暗</small></label>
+      <label class="seg"><input type="radio" name="theme" value="light"><strong>浅色水晶</strong><small>通透铂金白</small></label>
+      <label class="seg"><input type="radio" name="theme" value="dark"><strong>深色黑曜</strong><small>烟熏深空灰</small></label>
+    </div>
+
+    <legend>游标群规模（Rust/WASM O(N) 空间哈希内核）</legend>
+    <div class="seg-row-4" role="radiogroup" aria-label="游标群规模">
+      <label class="seg"><input type="radio" name="density" value="standard" checked><strong>标准 48</strong><small>轻量均衡</small></label>
+      <label class="seg"><input type="radio" name="density" value="dense"><strong>密集 120</strong><small>协同流畅</small></label>
+      <label class="seg"><input type="radio" name="density" value="mega"><strong>双百 240</strong><small>高密阵列</small></label>
+      <label class="seg"><input type="radio" name="density" value="ultra"><strong>五百 500</strong><small>极限满帧</small></label>
+    </div>
+
+    <div class="toggles">
+      <label class="chk">
+        <div><span>边缘 SDF 透镜折射</span><small>沿圆角倒角产生真实弯折光学畸变</small></div>
+        <span class="switch"><input type="checkbox" id="opt-refraction" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>四角微弱棱镜色散</span><small>高反差边缘呈现细腻暖琥珀与冰青分光</small></div>
+        <span class="switch"><input type="checkbox" id="opt-dispersion" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>液态玻璃像素标尺</span><small>在顶部与左侧显示极薄自适应玻璃坐标标尺</small></div>
+        <span class="switch"><input type="checkbox" id="opt-rulers" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>点击与落位晶莹波纹</span><small>游标点击或元素定型时扩散微光波纹</small></div>
+        <span class="switch"><input type="checkbox" id="opt-ripples" checked><span class="slider"></span></span>
+      </label>
+    </div>
+  </fieldset>
+</div>
+
+<div class="panel">
+  <fieldset>
+    <legend>双通道独立音频</legend>
+    <div class="toggles" style="padding-top: 2px; border-top: 0;">
+      <label class="chk">
+        <div><span>背景玻璃钢琴音乐（快捷键 M）</span><small>E 大调五声音阶生成式旋律与氛围铺底</small></div>
+        <span class="switch"><input type="checkbox" id="opt-music" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>打字与点击交互音效（快捷键 K）</span><small>机械键轴清脆打字声、鼠标点击与吸附提示音</small></div>
+        <span class="switch"><input type="checkbox" id="opt-typing" checked><span class="slider"></span></span>
+      </label>
+    </div>
+  </fieldset>
+</div>
+
+<div class="panel">
+  <fieldset>
+    <legend>何时触发重塑动画？</legend>
+    <label class="opt"><input type="radio" name="mode" value="off" checked><span>仅在我点击图标或按下 Alt+Shift+S 时运行<small>默认模式。在你主动触发前，扩展不会读取任何网页。</small></span></label>
+    <label class="opt"><input type="radio" name="mode" value="sites"><span>在指定网站自动运行<small>每次打开以下列表中的网页时自动开始重塑。</small></span></label>
+    <div id="sites" hidden>
+      <form id="add"><input id="host" type="text" placeholder="输入域名，例如 apple.com" autocomplete="off" spellcheck="false" aria-label="添加网站域名"><button type="submit">添加网站</button></form>
+      <ul id="list"></ul>
+    </div>
+    <label class="opt"><input type="radio" name="mode" value="all"><span>在所有网站自动运行<small>每次打开任意网页时自动开始液态玻璃重塑。</small></span></label>
+  </fieldset>
+</div>
+
+<p class="note">开启自动播放前，Chrome 会请求网站访问权限；切回「仅手动触发」会自动收回权限。随时按 Esc 键退出动画。本扩展纯本地运行，绝不收集或上传任何数据。</p>
+<p id="status" role="status"></p>
+<script src="options.js"></script>
+</body>
+</html>
