@@ -118,7 +118,7 @@ async function run(tab, { auto, documentId, stopOnly }) {
         args: [glassConfig],
       });
     }
-    await chrome.scripting.executeScript({ target, files: ["wasm-bridge.js", "liquid-glass.js", "swarm.js"] });
+    await chrome.scripting.executeScript({ target, files: ["wasm-bridge.js", "liquid-glass.js", "groove-audio.js", "swarm.js"] });
     if (hidden) {
       // swarm.js unhides the page itself once its canvas covers it, and on a failed start.
       // If it never got that far (e.g. it threw while loading), put the page back here.

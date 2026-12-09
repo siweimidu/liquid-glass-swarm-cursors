@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "液态玻璃 · 游标重塑",
-  "version": "4.0.0",
-  "description": "Rust/WASM 500 游标物理内核 + Canvas2D 零抖动渲染 + 苹果液态玻璃光学折射与双通道独立音频（含 Offscreen 必响引擎）。",
+  "name": "Liquid Glass Cursors",
+  "version": "4.1.0",
+  "description": "点一下图标，一群透明的玻璃小鼠标会把当前网页拆开，再跟着节拍一笔一笔重新画出来，还有清脆的打字声。快捷键 Alt+Shift+S。",
   "action": {
-    "default_title": "液态玻璃 · 游标重塑 (Alt+Shift+S)",
+    "default_title": "Liquid Glass Cursors（Alt+Shift+S）",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

@@ -1,16 +1,19 @@
-# 液态玻璃流动鼠标重构页面动画（Liquid Glass Swarm Cursors v4.0.0）
+# 液态玻璃流动鼠标重构页面动画（Liquid Glass Cursors v4.1.0）
 
-> 液态玻璃流动鼠标重构页面动画（包含浏览器扩展和 Skill）—— 基于 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 苹果液态玻璃光学引擎与 [DhvanilPatel/swarm-cursors](https://github.com/DhvanilPatel/swarm-cursors) 协同重塑灵感全面重构：升级 **Rust → WebAssembly O(N) 500 并发游标内核**、**MV3 Offscreen 独立音频引擎**、**全站无死角 CSP / Tailwind v4 / SPA 兼容层**、**纯无色多面水晶游标与厚弧边色散液态玻璃**，并附带 **全中文 Chrome 扩展** 与 **中文 Agent Skill（`dual-audio-channel-control`）**。
+> 液态玻璃流动鼠标重构页面动画（包含浏览器扩展和 Skill）—— 基于 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 苹果液态玻璃光学引擎与 [DhvanilPatel/swarm-cursors](https://github.com/DhvanilPatel/swarm-cursors) 协同重塑灵感全面重构：升级 **Rust → WebAssembly O(N) 500 并发游标内核**、**112 BPM 律动配乐与响亮四层机械打字声**、**苹果液态玻璃质感扩展图标**、**全站无死角 CSP / Tailwind v4 / SPA 兼容层**，并附带 **全中文界面** 与 **中文 Agent Skill（`dual-audio-channel-control`）**。
 
 ![液态玻璃游标重塑本仓库实机演示](recordings/github-repo-demo.gif)
 
 - 仓库实机高清录屏：[recordings/github-repo-demo.mp4](recordings/github-repo-demo.mp4) | 关键帧拼图：[recordings/sheet-github-repo-demo.png](recordings/sheet-github-repo-demo.png)
+- **配乐与打字声试听**：**[试听 112 BPM 律动混音（MP3）](recordings/groove-preview.mp3)** | [液态玻璃新图标多背景预览](recordings/icon-preview.png)
 - 更多演示视频：[深色模式](recordings/demo-dark.mp4) · [浅色模式](recordings/demo-light.mp4) · [Hyperiux 真实站兼容演示](recordings/hyperiux-real-site.mp4) · [设置面板预览](recordings/options-preview.png)
-- 成品压缩包一键下载：**[GitHub Releases (`v4.0.0`)](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest)**（也可直接使用仓库内 [`packages/`](packages/) 目录下的离线包）
+- 成品压缩包一键下载：**[GitHub Releases (`v4.1.0`)](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest)**（也可直接使用仓库内 [`packages/`](packages/) 目录下的离线包）
+
+![液态玻璃图标与扩展卡片预览](recordings/icon-preview.png)
 
 ---
 
-## 核心升级与实测数据（v4.0.0）
+## 核心升级与实测数据（v4.1.0）
 
 1. **Rust/WASM 500 并发游标极速内核（`44,707` 字节 · 零堆分配）**
    - `rust-core/src/lib.rs` 编译为 `swarm-rebuild/wasm/swarm_core.wasm`，采用 **64×64 O(N) 空间哈希网格** 替代 O(N²) 两两遍历，支持最高 **512** 个并发游标（界面提供 `标准 48 / 密集 120 / 双百 240 / 五百 500` 四档）。
@@ -28,9 +31,13 @@
    - **严苛 CSP 与 Trusted Types 绕过**：SVG 滤镜位移贴图改由 `chrome.runtime.getURL("assets/disp-*.png")` 加载，截图裁剪与字体取色全程走 `<canvas>` + `createImageBitmap(blob)`（零 `data:` 图像注入与 `innerHTML` 字符串拼接）。
    - **五站实机兼容性测试全部通过（0 JS 异常 · 0 CSP 图像错误）**：已在 `demo/index.html`、`github.com`、`tailwindcss.com`、`dash.cloudflare.com` 与 `vault.hyperiux.com` 实测通过，SPA 内层滚动容器也可完整锁定重塑。
 
-4. **MV3 Offscreen 独立双通道音频引擎（点击扩展即出声）**
-   - 新增 `swarm-rebuild/offscreen.html` + `offscreen-audio.js`（`AUDIO_PLAYBACK` 后台离屏页 + `chrome.runtime.connect("swarm-audio")` 长连接），彻底脱离目标网页的 Autoplay 限制与 CSP 约束：**点击扩展图标或按 `Alt + Shift + S` 后立即稳定播放背景钢琴音乐与机械打字音效**。
-   - **默认双开 + 独立可控**：音乐（`M`）与打字声（`K`）默认均开启（`musicOn: true`、`typingOn: true`），可分别一键平滑静音并持久化保存。
+4. **112 BPM 律动配乐 + 响亮四层打字声（`groove-audio.js` + MV3 Offscreen 双引擎）**
+   - **有节拍律动的 Lo-Fi / 玻璃流行配乐（[试听配乐](recordings/groove-preview.mp3)）**：112 BPM 轻摇摆 16 分网格，`Fmaj7 → Em7 → Dm7 → Cmaj7` 循环，包含四拍底鼓、侧链泵感铺底和弦、拍手/响指、反拍开/闭镲、深沉贝斯与电钢琴短刺；页面元素落定同步触发 C 大调五声 FM 玻璃铃旋律，真正听见网页的呼吸节奏。
+   - **更响亮、清脆的机械打字声**：每个字符由高频咔嗒瞬态 + 塑料嗒音体 + 低频触底敲击声（空格键更厚重且带沙沙声）+ 按键回弹 4 层组成，不进混响保持干脆，并经动态压缩器防削波控制。
+   - **MV3 Offscreen 点击必响 + 独立可控**：通过 `AUDIO_PLAYBACK` 后台离屏页 + `chrome.runtime.connect("swarm-audio")` 长连接绕过页面 Autoplay / CSP 限制；音乐（`M`）与打字声（`K`）默认均开启并支持独立一键静音。
+
+5. **全新苹果液态玻璃质感扩展图标（16 / 32 / 48 / 128 RGBA）**
+   - 由 `scripts/build-icons.mjs` 渲染：深空蓝宝石玻璃圆角底座 + 内缘 `3.6px` 倒角高光弧 + 青/洋红棱镜微色散 + 晶面水晶指针，并对 16px/32px 工具栏小图标做深色背景描边增强与简化锐化，无论浅色或深色浏览器工具栏都清晰精致。
 
 ---
 
@@ -41,28 +48,30 @@ liquid-glass-swarm-cursors/
 ├── rust-core/                             # Rust WebAssembly 核心源码（no-alloc · O(N) 空间哈希）
 │   ├── Cargo.toml
 │   └── src/lib.rs                         # 512 并发 Boids / 仿射矩阵打包 / 涟漪 / SDF 位移图
-├── swarm-rebuild/                         # Chrome Manifest V3 扩展源码（v4.0.0 全中文）
+├── swarm-rebuild/                         # Chrome Manifest V3 扩展源码（v4.1.0 全中文界面）
 │   ├── manifest.json                      # 含 offscreen、wasm-unsafe-eval、assets/*.png 访问声明
 │   ├── wasm-bridge.js                     # Rust WASM 异步加载与 TypedArray 兜底桥接
 │   ├── wasm/swarm_core.wasm               # 编译产物（44,707 字节）
 │   ├── assets/disp-*.png                  # Rust 预烘焙的 4 张静态液态玻璃折射位移 PNG
-│   ├── offscreen.html / offscreen-audio.js# MV3 Offscreen 双通道音频引擎（默认双开）
+│   ├── groove-audio.js                    # 共享 112 BPM 律动配乐与响亮四层机械打字声引擎
+│   ├── offscreen.html / offscreen-audio.js# MV3 Offscreen 音频外壳（默认双开，绕过页面限制）
 │   ├── liquid-glass.js                    # 液态玻璃 SVG 光学滤镜与 Canvas2D 水晶游标精灵图集
 │   ├── swarm.js                           # Hybrid DOM+Canvas2D 引擎、CSP 安全采样、中文 HUD
 │   ├── background.js                      # 后台控制与 Offscreen 音频生命周期管理
 │   ├── options.html / options.js          # 全中文设置面板（48 / 120 / 240 / 500 四档密度）
-│   └── icons/                             # 扩展图标
+│   └── icons/                             # 液态玻璃质感扩展图标（16 / 32 / 48 / 128 RGBA）
 ├── skills/
 │   └── dual-audio-channel-control/        # 双通道独立音频控制中文 Skill（默认双开 + Offscreen 规范）
 │       ├── SKILL.md
 │       └── assets/dual-audio-mixer.js
 ├── packages/                              # 开箱即用的成品压缩包（与桌面版同步）
-│   ├── liquid-glass-swarm-extension.zip   # Chrome 插件压缩包（v4.0.0）
-│   └── dual-audio-channel-control-skill.zip # 中文 Skill 压缩包（v4.0.0）
+│   ├── liquid-glass-swarm-extension.zip   # Chrome 插件压缩包（v4.1.0）
+│   └── dual-audio-channel-control-skill.zip # 中文 Skill 压缩包（v4.1.0）
 ├── demo/index.html                        # 本地离线演示页（支持 48 / 120 / 240 / 500 与明暗切换）
-├── recordings/                            # 仓库实机录屏 MP4、README GIF、接触表与设置页截图
+├── recordings/                            # 仓库实机录屏、README GIF、试听音频与图标预览图
 └── scripts/
     ├── build-wasm.mjs                     # 编译 Rust WASM、烘焙 PNG 贴图并生成 wasm-bridge.js
+    ├── build-icons.mjs                    # 生成 16/32/48/128 液态玻璃扩展图标与 icon-preview.png
     ├── test-compat.mjs                    # 5 网站兼容与 0 蓝线像素自动化核验脚本
     ├── bench-perf.mjs                     # 120 / 500 游标 Rust WASM 微基准与 rAF 帧率压测脚本
     └── record-videos.mjs                  # Chrome CDP + FFmpeg 自动录屏验证脚本
@@ -73,9 +82,11 @@ liquid-glass-swarm-cursors/
 ## 一、Chrome 扩展安装与使用指南
 
 ### 1. 安装扩展
-1. 从 [**GitHub Releases (`v4.0.0`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或本仓库 [`packages/liquid-glass-swarm-extension.zip`](packages/liquid-glass-swarm-extension.zip) 下载并解压扩展包，确保解压后的目录内直接包含 `manifest.json`。
+1. 从 [**GitHub Releases (`v4.1.0`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或本仓库 [`packages/liquid-glass-swarm-extension.zip`](packages/liquid-glass-swarm-extension.zip) 下载并解压扩展包，确保解压后的目录内直接包含 `manifest.json`。
 2. 打开 Chrome 浏览器地址栏访问 `chrome://extensions/`。
-3. 打开右上角 **「开发者模式」**，点击左上角 **「加载已解压的扩展程序」**，选中刚刚解压的扩展文件夹即可（若之前装过旧版，请先点击刷新图标重载扩展）。
+3. 打开右上角 **「开发者模式」**，点击左上角 **「加载已解压的扩展程序」**，选中刚刚解压的扩展文件夹即可（若之前装过旧版，请覆盖后点击扩展卡片上的刷新图标重载）。
+
+> **关于扩展 ID 说明**：Chrome 扩展 ID 由浏览器根据密钥自动哈希生成（固定 32 位小写字母），本地加载与商店分发均无法手动自定义为短字符或英文名；为此现已将扩展名称精简为短英文 **`Liquid Glass Cursors`**，卡片与工具栏一眼可辨。
 
 ### 2. 日常操作与快捷键
 在任意普通网页中：
@@ -100,6 +111,7 @@ liquid-glass-swarm-cursors/
 如需自行修改 Rust 内核或运行全套测试：
 ```bash
 node scripts/build-wasm.mjs    # 重新编译 Rust WASM 并烘焙 4 张位移 PNG
+node scripts/build-icons.mjs   # 渲染并验证 16/32/48/128 液态玻璃图标
 node scripts/test-compat.mjs   # 5 网站兼容 + Offscreen + 0 蓝线检查
 node scripts/bench-perf.mjs    # 运行 500 游标真机 FPS 压测
 ```
@@ -111,7 +123,7 @@ node scripts/bench-perf.mjs    # 运行 500 游标真机 FPS 压测
 如果你也在开发网页动画、Web 应用或 Chrome 扩展，并希望同时合成分离的背景音乐与打字/交互音效，可直接安装本仓库提供的中文 Skill（内置 **默认双开 `musicOn: true` & `typingOn: true`** 与 **Chrome MV3 Offscreen (`AUDIO_PLAYBACK`) 绕过拦截** 强制规范）。
 
 ### 1. 安装 Skill
-1. 从 [**GitHub Releases (`v4.0.0`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/dual-audio-channel-control-skill.zip`](packages/dual-audio-channel-control-skill.zip) 下载并解压。
+1. 从 [**GitHub Releases (`v4.1.0`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/dual-audio-channel-control-skill.zip`](packages/dual-audio-channel-control-skill.zip) 下载并解压。
 2. 将解压后的 `dual-audio-channel-control` 文件夹复制到 Agent 的全局 Skill 目录：
    - Windows：`C:\Users\<你的用户名>\.agents\skills\dual-audio-channel-control\`
    - macOS / Linux：`~/.agents/skills/dual-audio-channel-control/`

@@ -189,6 +189,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "lg-chrome4-"));
   const wasmCode = fs.readFileSync(path.join(ROOT, "swarm-rebuild", "wasm-bridge.js"), "utf8");
   const lgCode = fs.readFileSync(path.join(ROOT, "swarm-rebuild", "liquid-glass.js"), "utf8");
+  const grooveCode = fs.readFileSync(path.join(ROOT, "swarm-rebuild", "groove-audio.js"), "utf8");
   const swarmCode = fs.readFileSync(path.join(ROOT, "swarm-rebuild", "swarm.js"), "utf8");
 
   const chrome = spawn(
@@ -271,6 +272,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       });
       await cdp.send("Runtime.evaluate", { expression: wasmCode });
       await cdp.send("Runtime.evaluate", { expression: lgCode });
+      await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
       await sleep(2000);
       await sweepMouse(cdp, [[320, 260], [680, 340], [920, 480], [540, 560], [640, 380]], 6200);
@@ -301,6 +303,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       });
       await cdp.send("Runtime.evaluate", { expression: wasmCode });
       await cdp.send("Runtime.evaluate", { expression: lgCode });
+      await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
       await sleep(2200);
       await sweepMouse(cdp, [[420, 240], [720, 340], [740, 560], [500, 620], [580, 380]], 6500);

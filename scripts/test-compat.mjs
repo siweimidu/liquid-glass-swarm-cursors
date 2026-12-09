@@ -79,6 +79,7 @@ class CDP {
   const tmpPx = fs.mkdtempSync(path.join(os.tmpdir(), "lg-px4-"));
   const wasmCode = fs.readFileSync(path.join(EXT_DIR, "wasm-bridge.js"), "utf8");
   const lgCode = fs.readFileSync(path.join(EXT_DIR, "liquid-glass.js"), "utf8");
+  const grooveCode = fs.readFileSync(path.join(EXT_DIR, "groove-audio.js"), "utf8");
   const swarmCode = fs.readFileSync(path.join(EXT_DIR, "swarm.js"), "utf8");
 
   const pxHtml = `<!doctype html><html><body style="margin:0;background:#ffffff;width:800px;height:300px">
@@ -87,7 +88,7 @@ class CDP {
 <div style="position:absolute;left:330px;top:20px;width:96px;height:96px;border-radius:14px;overflow:hidden;clip-path:inset(0 round 14px);backdrop-filter:url(#lg-box-square)"></div>
 <div style="position:absolute;left:20px;top:120px;width:240px;height:120px;border-radius:14px;overflow:hidden;clip-path:inset(0 round 14px);backdrop-filter:url(#lg-box-wide)"></div>
 <div style="position:absolute;left:330px;top:140px;width:90px;height:140px;border-radius:14px;overflow:hidden;clip-path:inset(0 round 14px);backdrop-filter:url(#lg-box-tall)"></div>
-<script>${wasmCode}\n${lgCode}
+<script>${wasmCode}\n${lgCode}\n${grooveCode}
 window.__swarmWasm.ready.then(() => {
   document.getElementById("defs").innerHTML = window.__swarmLiquidGlass.createDefsMarkup({preset:"clear",refraction:true,dispersion:true});
 });
@@ -216,6 +217,7 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
       });
       await cdp.send("Runtime.evaluate", { expression: wasmCode });
       await cdp.send("Runtime.evaluate", { expression: lgCode });
+      await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
       await sleep(3000);
       const res = await cdp.send("Runtime.evaluate", {
