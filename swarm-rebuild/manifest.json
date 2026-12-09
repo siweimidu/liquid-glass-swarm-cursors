@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Liquid Glass Cursors",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "点一下图标，一群透明的玻璃小鼠标会把当前网页拆开，再跟着节拍一笔一笔重新画出来，还有清脆的打字声。快捷键 Alt+Shift+S。",
   "action": {
     "default_title": "Liquid Glass Cursors（Alt+Shift+S）",

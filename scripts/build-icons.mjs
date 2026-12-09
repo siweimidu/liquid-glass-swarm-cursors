@@ -14,32 +14,31 @@ const CURSOR_PATH = "M0 0 L0 40 L10 31 L17 46 L24 43 L17 28 L30 28 Z";
 
 const BIG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
   <defs>
-    <radialGradient id="bgGrad" cx="50%" cy="30%" r="74%">
-      <stop offset="0%" stop-color="#435272"/>
-      <stop offset="65%" stop-color="#222b40"/>
-      <stop offset="100%" stop-color="#131927"/>
+    <radialGradient id="bgSky" cx="35%" cy="22%" r="86%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="48%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
     </radialGradient>
     <linearGradient id="topHighlight" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.44"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="innerBevel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.46"/>
-      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#8ce1ff" stop-opacity="0.34"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.68"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.52"/>
     </linearGradient>
     <linearGradient id="glassRim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#b6e9ff" stop-opacity="0.58"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+      <stop offset="52%" stop-color="#ffffff" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.82"/>
     </linearGradient>
     <linearGradient id="arrowFill" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
-      <stop offset="55%" stop-color="#eef5ff" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#cfe4ff" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.72"/>
     </linearGradient>
     <linearGradient id="arrowSpec" x1="0" y1="0" x2="1" y2="0.6">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65"/>
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
     <clipPath id="squircleClip">
@@ -49,53 +48,50 @@ const BIG_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512
       <feGaussianBlur stdDeviation="14"/>
     </filter>
     <filter id="arrowShadow" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="2.5" stdDeviation="3" flood-color="#0a1020" flood-opacity="0.24"/>
+      <feDropShadow dx="0" dy="2.5" stdDeviation="3" flood-color="#0284C7" flood-opacity="0.28"/>
     </filter>
   </defs>
-  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bgGrad)"/>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bgSky)"/>
   <g clip-path="url(#squircleClip)">
     <g filter="url(#glowBlur)">
-      <circle cx="30" cy="100" r="34" fill="#5ee7ff" opacity="0.58"/>
-      <circle cx="100" cy="28" r="30" fill="#a78bfa" opacity="0.52"/>
+      <circle cx="30" cy="100" r="34" fill="#ffffff" opacity="0.45"/>
+      <circle cx="88" cy="24" r="32" fill="#ffffff" opacity="0.35"/>
     </g>
-    <rect x="13" y="11" width="102" height="44" rx="21" fill="url(#topHighlight)"/>
+    <rect x="13" y="11" width="102" height="46" rx="22" fill="url(#topHighlight)"/>
     <rect x="10.5" y="10.5" width="107" height="107" rx="25.5" fill="none" stroke="url(#innerBevel)" stroke-width="3.6"/>
-    <path d="M 30 116.5 Q 64 120 98 116.5" fill="none" stroke="#8ce1ff" stroke-opacity="0.42" stroke-width="2" stroke-linecap="round"/>
-    <path d="M 10 38 A 26 26 0 0 1 36 10" fill="none" stroke="#5ee7ff" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M 92 118 A 26 26 0 0 0 118 90" fill="none" stroke="#ff73d0" stroke-opacity="0.45" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M 28 116 Q 64 120 100 116" fill="none" stroke="#ffffff" stroke-opacity="0.52" stroke-width="2.2" stroke-linecap="round"/>
   </g>
   <rect x="9.25" y="9.25" width="109.5" height="109.5" rx="26.75" fill="none" stroke="url(#glassRim)" stroke-width="2.4"/>
-  <g transform="translate(46.8 36) scale(1.2)" opacity="0.58">
-    <path d="${CURSOR_PATH}" fill="#5ee7ff"/>
-  </g>
-  <g transform="translate(49.2 36) scale(1.2)" opacity="0.46">
-    <path d="${CURSOR_PATH}" fill="#ff5ec8"/>
-  </g>
   <g transform="translate(48 36) scale(1.2)" filter="url(#arrowShadow)">
-    <path d="${CURSOR_PATH}" fill="url(#arrowFill)" stroke="rgba(255,255,255,0.95)" stroke-width="1.15" stroke-linejoin="round"/>
-    <path d="M1 2 L1 37 L10 29 L17 44 L17 26 L27 26 Z" fill="url(#arrowSpec)" opacity="0.45"/>
-    <path d="M3 6 L3 30 M3 6 L24 25" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="0.95" stroke-linecap="round"/>
+    <path d="${CURSOR_PATH}" fill="url(#arrowFill)" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M1 2 L1 37 L10 29 L17 44 L17 26 L27 26 Z" fill="url(#arrowSpec)" opacity="0.55"/>
+    <path d="M3 6 L3 30 M3 6 L24 25" fill="none" stroke="#ffffff" stroke-opacity="0.78" stroke-width="1" stroke-linecap="round"/>
   </g>
 </svg>`;
 
 const SMALL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
   <defs>
-    <radialGradient id="bgGradSm" cx="50%" cy="30%" r="74%">
-      <stop offset="0%" stop-color="#455475"/>
-      <stop offset="100%" stop-color="#192133"/>
-    </radialGradient>
+    <linearGradient id="bgSkySm" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#5CC8FA"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="topGlossSm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
     <linearGradient id="glassRimSm" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#b8ebff" stop-opacity="0.65"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.94"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
     </linearGradient>
     <filter id="arrowShadowSm" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#080d18" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#0369A1" flood-opacity="0.3"/>
     </filter>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgGradSm)"/>
-  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="url(#glassRimSm)" stroke-width="4.5"/>
-  <g transform="translate(42 30) scale(1.58)" filter="url(#arrowShadowSm)">
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bgSkySm)"/>
+  <rect x="12" y="10" width="104" height="38" rx="19" fill="url(#topGlossSm)"/>
+  <rect x="8.25" y="8.25" width="111.5" height="111.5" rx="25.75" fill="none" stroke="url(#glassRimSm)" stroke-width="4.5"/>
+  <g transform="translate(41 29) scale(1.6)" filter="url(#arrowShadowSm)">
     <path d="${CURSOR_PATH}" fill="#ffffff" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
   </g>
 </svg>`;
@@ -236,7 +232,7 @@ async function renderSvgTo512(svg, name, tmpDir, portBase) {
       <div style="display:flex;gap:14px;align-items:flex-start;margin:10px 0">
         <img src="${b64(f128)}" width="56" height="56" style="flex-shrink:0">
         <div>
-          <div style="font-size:15px;font-weight:600;color:#1e293b">Liquid Glass Cursors <span style="color:#64748b;font-weight:400;font-size:13px">4.1.0</span></div>
+          <div style="font-size:15px;font-weight:600;color:#1e293b">Liquid Glass Cursors <span style="color:#64748b;font-weight:400;font-size:13px">4.2.0</span></div>
           <div style="margin-top:6px;font-size:12.5px;line-height:1.55;color:#475569">${desc}</div>
         </div>
       </div>
