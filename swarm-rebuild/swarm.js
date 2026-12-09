@@ -3270,17 +3270,17 @@
 
     *type(it, c) {
       const N = it.total;
-      const k = clamp(70 / Math.max(1, N), 0.06, 1);
+      const k = clamp(50 / Math.max(1, N), 0.04, 0.52);
       let budget = 0;
       let i = it.shown;
       while (i < N) {
         budget += (yield) * this.tempo;
         while (i < N && budget > 0) {
           const ch = it.seq[i];
-          let d = rand(0.012, 0.04);
-          if (ch === " ") d += rand(0, 0.03);
-          if (ch === "\n") d += 0.1;
-          if (Math.random() < 0.025) d += rand(0.08, 0.2);
+          let d = rand(0.008, 0.022);
+          if (ch === " ") d += rand(0, 0.014);
+          if (ch === "\n") d += 0.045;
+          if (Math.random() < 0.015) d += rand(0.03, 0.07);
           budget -= d * k;
           i++;
         }

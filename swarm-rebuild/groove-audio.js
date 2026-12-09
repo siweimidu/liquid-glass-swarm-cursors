@@ -1,19 +1,22 @@
 /*
- * Liquid Glass Cursors v4.2.0 — 共享双通道音频引擎
- * 106 BPM Neo-Soul / Apple 发布会质感暖电钢律动配乐 + 原项目纯过滤白噪声放大版机械打字音效
+ * Liquid Glass Cursors v4.3.0 — 共享双通道音频引擎
+ * 128 BPM Apple 动效宣传片质感极简清脆拨弦/毡槌钢琴律动配乐 + 节拍重音高速原版机械打字音效
  */
 (() => {
   "use strict";
   if (globalThis.LiquidGlassGroove) return;
 
-  const PENTA = [0, 2, 4, 7, 9]; // C D E G A
-  const BASE_C4 = 60;
+  // E 大调五声音阶 (E F# G# B C#) 与 Eadd9 -> C#m7 -> Aadd9 -> B6 进行
+  const PENTA = [0, 2, 4, 7, 9];
+  const BASE_E4 = 64;
   const CHORDS = [
-    { root: 36, notes: [60, 64, 67, 71, 74] }, // Cmaj9
-    { root: 45, notes: [57, 60, 64, 67, 71] }, // Am9
-    { root: 41, notes: [53, 60, 64, 67, 69] }, // Fmaj9
-    { root: 43, notes: [55, 59, 62, 64, 69] }, // G6/9
+    { root: 40, notes: [64, 66, 68, 71, 76, 71] }, // Eadd9 (E4 F#4 G#4 B4 E5 B4)
+    { root: 37, notes: [61, 64, 68, 71, 73, 68] }, // C#m7  (C#4 E4 G#4 B4 C#5 G#4)
+    { root: 33, notes: [64, 69, 71, 73, 76, 71] }, // Aadd9 (E4 A4 B4 C#5 E5 B4)
+    { root: 35, notes: [63, 66, 68, 71, 75, 68] }, // B6    (D#4 F#4 G#4 B4 D#5 G#4)
   ];
+  const PLUCK_STEPS = [0, 3, 6, 8, 10, 14];
+  const PLUCK_ACCENTS = [1.0, 0.65, 0.85, 0.72, 0.92, 0.78];
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -24,7 +27,7 @@
       this.musicOn = !!musicOn;
       this.typingOn = !!typingOn;
       this.ctx = ctx || null;
-      this.bpm = 106;
+      this.bpm = 128;
       this.clockOverride = null;
 
       this.slots = new Map();
@@ -79,10 +82,10 @@
       master.gain.value = 1.0;
 
       const musicBus = ctx.createGain();
-      musicBus.gain.value = this.musicOn ? 0.78 : 0;
+      musicBus.gain.value = this.musicOn ? 1.35 : 0;
 
       const sfxBus = ctx.createGain();
-      sfxBus.gain.value = this.typingOn ? 1.25 : 0;
+      sfxBus.gain.value = this.typingOn ? 1.45 : 0;
 
       const bedBus = ctx.createGain();
       bedBus.gain.value = 1.0;
@@ -99,9 +102,9 @@
       out.connect(ctx.destination);
 
       const verb = ctx.createConvolver();
-      verb.buffer = this._impulse(2.4, 2.4);
+      verb.buffer = this._impulse(1.8, 2.8);
       const wet = ctx.createGain();
-      wet.gain.value = 0.35;
+      wet.gain.value = 0.22;
       verb.connect(wet);
       wet.connect(musicBus);
 
@@ -144,8 +147,8 @@
           this.bedBus.gain.cancelScheduledValues(t);
           this.bedBus.gain.setValueAtTime(1.0, t);
         }
-        this._ramp(this.musicBus, this.musicOn, 0.78);
-        this._ramp(this.sfxBus, this.typingOn, 1.25);
+        this._ramp(this.musicBus, this.musicOn, 1.35);
+        this._ramp(this.sfxBus, this.typingOn, 1.45);
       }
       this.resume();
     }
@@ -175,7 +178,7 @@
           const k = i / n;
           const a = 0.52 - 0.38 * k;
           lp += a * (Math.random() * 2 - 1 - lp);
-          d[i] = lp * Math.pow(1 - k, decay) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+          d[i] = lp * Math.pow(1 - k, decay) * (i < sr * 0.01 ? i / (sr * 0.01) : 1);
         }
       }
       return b;
@@ -198,13 +201,13 @@
 
     setMusic(on) {
       this.musicOn = !!on;
-      this._ramp(this.musicBus, this.musicOn, 0.78);
+      this._ramp(this.musicBus, this.musicOn, 1.35);
       if (this.musicOn) this.resume();
     }
 
     setTyping(on) {
       this.typingOn = !!on;
-      this._ramp(this.sfxBus, this.typingOn, 1.25);
+      this._ramp(this.sfxBus, this.typingOn, 1.45);
       if (this.typingOn) this.resume();
     }
 
@@ -221,18 +224,15 @@
     }
 
     _stepTime(step) {
-      const s16 = this._stepDur();
-      const pair = Math.floor(step / 2);
-      const within = step % 2;
-      return this.grooveBase + pair * (2 * s16) + (within === 1 ? 0.55 * 2 * s16 : 0);
+      return this.grooveBase + step * this._stepDur();
     }
 
     _grid(div = 4) {
       const s16 = this._stepDur();
-      const now = this.now() + 0.015;
-      const k = Math.max(0, Math.ceil((now - this.grooveBase) / s16));
-      const when = div === 4 ? this._stepTime(k) : this.grooveBase + Math.ceil((now - this.grooveBase) / (s16 * 2)) * (s16 * 2);
-      return { when, slot: `${div}:${k}` };
+      const now = this.now() + 0.012;
+      const unit = div === 4 ? s16 : s16 * 2;
+      const k = Math.max(0, Math.ceil((now - this.grooveBase) / unit));
+      return { when: this.grooveBase + k * unit, slot: `${div}:${k}` };
     }
 
     _pan(x, vw) {
@@ -263,102 +263,72 @@
       return g;
     }
 
-    // ---- 106 BPM 温润 Neo-Soul / Apple 发布会律动声部 ----
+    // ---- 128 BPM 清脆极简拨弦 / 毡槌钢琴声部 ----
 
-    _softKick(when) {
+    _tightKick(when, amp = 0.72) {
       const ctx = this.ctx;
       const osc = ctx.createOscillator();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(95, when);
-      osc.frequency.exponentialRampToValueAtTime(44, when + 0.06);
+      osc.frequency.setValueAtTime(110, when);
+      osc.frequency.exponentialRampToValueAtTime(52, when + 0.045);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(0.62, when + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.28);
+      g.gain.linearRampToValueAtTime(amp, when + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
 
       osc.connect(g);
       g.connect(this.drumBus);
       osc.start(when);
-      osc.stop(when + 0.3);
-
-      // 轻柔呼吸侧链泵感（仅作用于 bedBus，不影响鼓与贝斯）
-      if (this.bedBus) {
-        this.bedBus.gain.setValueAtTime(0.52, when);
-        this.bedBus.gain.setTargetAtTime(1.0, when + 0.004, 0.085);
-      }
+      osc.stop(when + 0.11);
     }
 
-    _rimSnap(when) {
+    _woodSnap(when) {
       const ctx = this.ctx;
-      const g = this._sendMusic(when, 0.08, 0.22, this.drumBus);
+      const g = this._sendMusic(when, 0.06, 0.16, this.drumBus);
 
-      // 温暖木质边击主体 (bandpass 950Hz)
       const n1 = ctx.createBufferSource();
       n1.buffer = this.noiseBuf;
       const bp1 = ctx.createBiquadFilter();
       bp1.type = "bandpass";
-      bp1.frequency.setValueAtTime(950, when);
-      bp1.Q.setValueAtTime(2.6, when);
+      bp1.frequency.setValueAtTime(1400, when);
+      bp1.Q.setValueAtTime(3.0, when);
       const g1 = ctx.createGain();
       g1.gain.setValueAtTime(0.0001, when);
-      g1.gain.linearRampToValueAtTime(0.22, when + 0.0015);
-      g1.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
+      g1.gain.linearRampToValueAtTime(0.24, when + 0.001);
+      g1.gain.exponentialRampToValueAtTime(0.0001, when + 0.032);
       n1.connect(bp1);
       bp1.connect(g1);
       g1.connect(g);
-      n1.start(when, Math.random() * 0.6, 0.075);
+      n1.start(when, Math.random() * 0.7, 0.04);
 
-      // 极短轻脆响指瞬态 (2600Hz)
       const n2 = ctx.createBufferSource();
       n2.buffer = this.noiseBuf;
       const bp2 = ctx.createBiquadFilter();
       bp2.type = "bandpass";
-      bp2.frequency.setValueAtTime(2600, when);
-      bp2.Q.setValueAtTime(3.2, when);
+      bp2.frequency.setValueAtTime(3200, when);
+      bp2.Q.setValueAtTime(2.6, when);
       const g2 = ctx.createGain();
       g2.gain.setValueAtTime(0.0001, when);
-      g2.gain.linearRampToValueAtTime(0.11, when + 0.0008);
-      g2.gain.exponentialRampToValueAtTime(0.0001, when + 0.014);
+      g2.gain.linearRampToValueAtTime(0.16, when + 0.0008);
+      g2.gain.exponentialRampToValueAtTime(0.0001, when + 0.018);
       n2.connect(bp2);
       bp2.connect(g2);
       g2.connect(g);
-      n2.start(when, Math.random() * 0.6, 0.025);
+      n2.start(when, Math.random() * 0.7, 0.025);
     }
 
-    _shakerHat(when, gain, dur, pan = 0.18) {
-      const ctx = this.ctx;
-      const n = ctx.createBufferSource();
-      n.buffer = this.noiseBuf;
-      const hp = ctx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.setValueAtTime(8500, when);
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(10500, when);
-      bp.Q.setValueAtTime(0.9, when);
-
-      const g = this._sendMusic(when, pan, 0.08, this.drumBus);
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(gain, when + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-      n.connect(hp);
-      hp.connect(bp);
-      bp.connect(g);
-      n.start(when, Math.random() * 0.7, dur + 0.02);
-    }
-
-    _warmBass(midi, when) {
+    _pluckBass(midi, when, accent = 1) {
       const ctx = this.ctx;
       const f = mtof(midi);
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(420, when);
+      lp.frequency.setValueAtTime(480, when);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(0.28, when + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.26);
+      g.gain.linearRampToValueAtTime(0.45 * accent, when + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.17);
       lp.connect(g);
       g.connect(this.drumBus);
 
@@ -367,7 +337,7 @@
       s.frequency.setValueAtTime(f, when);
       s.connect(lp);
       s.start(when);
-      s.stop(when + 0.28);
+      s.stop(when + 0.17);
 
       const t = ctx.createOscillator();
       t.type = "triangle";
@@ -377,131 +347,63 @@
       t.connect(tg);
       tg.connect(lp);
       t.start(when);
-      t.stop(when + 0.28);
+      t.stop(when + 0.17);
     }
 
-    _rhodesPad(notes, when, dur, gainVal = 0.065) {
-      const ctx = this.ctx;
-      const g = this._sendMusic(when, 0, 0.26, this.bedBus);
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(1100, when);
-      lp.connect(g);
-
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(gainVal, when + Math.min(0.06, dur * 0.2));
-      g.gain.setValueAtTime(gainVal * 0.85, when + Math.max(0.08, dur - 0.14));
-      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-      for (const midi of notes) {
-        const f = mtof(midi);
-        const o1 = ctx.createOscillator();
-        o1.type = "sine";
-        o1.frequency.setValueAtTime(f, when);
-        o1.connect(lp);
-        o1.start(when);
-        o1.stop(when + dur + 0.03);
-
-        const o2 = ctx.createOscillator();
-        o2.type = "sine";
-        o2.frequency.setValueAtTime(f * 2, when);
-        const g2 = ctx.createGain();
-        g2.gain.value = 0.18;
-        o2.connect(g2);
-        g2.connect(lp);
-        o2.start(when);
-        o2.stop(when + dur + 0.03);
-      }
-    }
-
-    _rhodesStab(notes, when) {
-      const ctx = this.ctx;
-      const g = this._sendMusic(when, -0.08, 0.28, this.bedBus);
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(1600, when);
-      lp.connect(g);
-
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(0.055, when + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.28);
-
-      for (const midi of notes) {
-        const f = mtof(midi);
-        const o1 = ctx.createOscillator();
-        o1.type = "sine";
-        o1.frequency.setValueAtTime(f, when);
-        o1.connect(lp);
-        o1.start(when);
-        o1.stop(when + 0.3);
-
-        const o2 = ctx.createOscillator();
-        o2.type = "sine";
-        o2.frequency.setValueAtTime(f * 2, when);
-        const g2 = ctx.createGain();
-        g2.gain.value = 0.2;
-        o2.connect(g2);
-        g2.connect(lp);
-        o2.start(when);
-        o2.stop(when + 0.3);
-      }
-    }
-
-    // 暖木琴 / 毡槌玻璃琴音色（纯正弦 + 柔和 2 次谐波 + 极轻毡槌瞬态，零金属刺耳感）
-    _feltGlassKey(midi, when, gain, dur, pan, send = 0.38) {
+    _feltPluck(midi, when, gain, dur = 0.28, pan = 0, send = 0.22) {
       const ctx = this.ctx;
       const f = mtof(midi);
       const g = this._sendMusic(when, pan, send, this.bedBus);
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(Math.min(4800, f * 3.4), when);
+      lp.frequency.setValueAtTime(Math.min(5200, f * 3.8), when);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(700, f * 1.4), when + dur * 0.85);
       lp.connect(g);
 
       g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(gain, when + 0.005);
+      g.gain.linearRampToValueAtTime(gain, when + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
 
-      const o1 = ctx.createOscillator();
-      o1.type = "sine";
-      o1.frequency.setValueAtTime(f, when);
-      o1.connect(lp);
-      o1.start(when);
-      o1.stop(when + dur + 0.03);
+      // 纯正弦 + 柔和 2/3 次泛音快速衰减，绝无锯齿波刺耳声
+      const partials = [
+        [1, 1.0, 1.0],
+        [2, 0.3, 0.5],
+        [3, 0.1, 0.28],
+      ];
+      for (const [r, a, k] of partials) {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f * r, when);
+        const og = ctx.createGain();
+        og.gain.setValueAtTime(a, when);
+        og.gain.exponentialRampToValueAtTime(0.001, when + dur * k);
+        o.connect(og);
+        og.connect(lp);
+        o.start(when);
+        o.stop(when + dur + 0.02);
+      }
 
-      const o2 = ctx.createOscillator();
-      o2.type = "sine";
-      o2.frequency.setValueAtTime(f * 2, when);
-      const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.25, when);
-      g2.gain.exponentialRampToValueAtTime(0.01, when + dur * 0.45);
-      o2.connect(g2);
-      g2.connect(lp);
-      o2.start(when);
-      o2.stop(when + dur + 0.03);
-
-      // 极轻毡槌敲击瞬态
-      const nh = ctx.createBufferSource();
-      nh.buffer = this.noiseBuf;
+      // 极轻木质拨片 / 毡槌瞬态
+      const np = ctx.createBufferSource();
+      np.buffer = this.noiseBuf;
       const bp = ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(Math.min(2800, f * 2 + 400), when);
-      bp.Q.setValueAtTime(1.4, when);
-      const gh = ctx.createGain();
-      gh.gain.setValueAtTime(0.0001, when);
-      gh.gain.linearRampToValueAtTime(0.12, when + 0.001);
-      gh.gain.exponentialRampToValueAtTime(0.0001, when + 0.022);
-      nh.connect(bp);
-      bp.connect(gh);
-      gh.connect(g);
-      nh.start(when, Math.random() * 0.6, 0.03);
+      bp.frequency.setValueAtTime(Math.min(3400, f * 2.4 + 500), when);
+      bp.Q.setValueAtTime(1.8, when);
+      const gp = ctx.createGain();
+      gp.gain.setValueAtTime(0.0001, when);
+      gp.gain.linearRampToValueAtTime(0.11, when + 0.001);
+      gp.gain.exponentialRampToValueAtTime(0.0001, when + 0.016);
+      np.connect(bp);
+      bp.connect(gp);
+      gp.connect(g);
+      np.start(when, Math.random() * 0.6, 0.025);
 
       this.ends.push(when + dur);
     }
 
     scheduleUntil(untilTime) {
       if (!this.playingGroove || !this.readyMusic()) return;
-      const s16 = this._stepDur();
-      const barDur = s16 * 16;
       const maxHorizon = Math.max(untilTime, this.now());
 
       while (this._stepTime(this.nextStep) <= maxHorizon) {
@@ -513,32 +415,37 @@
         const stepInBar = step % 16;
         const chord = CHORDS[bar % CHORDS.length];
 
-        if (stepInBar % 4 === 0) {
-          this._softKick(when);
+        // 紧实短促底鼓：正拍强、切分鬼音轻
+        if (stepInBar === 0 || stepInBar === 8) {
+          this._tightKick(when, 0.88);
+        } else if (stepInBar === 6 || stepInBar === 14) {
+          this._tightKick(when, 0.45);
         }
+
+        // 干脆木质响指：第 2、4 拍
         if (stepInBar === 4 || stepInBar === 12) {
-          this._rimSnap(when);
-        }
-        if (stepInBar % 4 === 2) {
-          if (bar % 2 === 1 && stepInBar === 14) {
-            this._shakerHat(when, 0.055, 0.16, 0.22);
-          } else {
-            this._shakerHat(when, 0.085, 0.028, 0.16);
-          }
-        } else if (stepInBar % 2 === 1) {
-          this._shakerHat(when, 0.028, 0.024, -0.14);
+          this._woodSnap(when);
         }
 
-        if (stepInBar === 0 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
+        // 短促拨弦贝斯
+        if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6 || stepInBar === 10 || stepInBar === 14) {
           const jump = bar % 2 === 1 && stepInBar === 14 ? 12 : 0;
-          this._warmBass(chord.root + jump, when);
+          const acc = stepInBar === 0 ? 1.0 : 0.78;
+          this._pluckBass(chord.root + jump, when, acc);
         }
 
-        if (stepInBar === 0) {
-          this._rhodesPad(chord.notes, when, barDur, 0.065);
-        }
-        if (stepInBar === 6 || stepInBar === 14) {
-          this._rhodesStab(chord.notes.slice(0, 4), when);
+        // 切分清脆毡槌拨弦音型（零持续 Pad 闷响）
+        const pIdx = PLUCK_STEPS.indexOf(stepInBar);
+        if (pIdx !== -1) {
+          const note = chord.notes[pIdx % chord.notes.length];
+          const acc = PLUCK_ACCENTS[pIdx];
+          const dur = pIdx === 0 ? 0.44 : pIdx === 4 ? 0.36 : 0.26;
+          const pan = -0.22 + (pIdx / 5) * 0.44;
+          this._feltPluck(note, when, 0.22 * acc, dur, pan, 0.22);
+          if (stepInBar === 0) {
+            // 每小节首拍加轻柔上五度/大三度双音点亮质感
+            this._feltPluck(chord.notes[2], when, 0.13, 0.38, -pan * 0.6, 0.22);
+          }
         }
       }
     }
@@ -549,7 +456,7 @@
       this._schedTimer = setInterval(() => {
         if (!this.playingGroove) return;
         this.scheduleUntil(this.now() + 2.0);
-      }, 200);
+      }, 160);
     }
 
     _stopScheduler() {
@@ -561,27 +468,30 @@
 
     intro() {
       if (!this.readyMusic()) return;
-      const t = this.now() + 0.03;
+      const t = this.now() + 0.02;
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       src.loop = true;
       const bp = this.ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.Q.setValueAtTime(1.0, t);
-      bp.frequency.setValueAtTime(280, t);
-      bp.frequency.exponentialRampToValueAtTime(1800, t + 1.8);
+      bp.Q.setValueAtTime(1.1, t);
+      bp.frequency.setValueAtTime(340, t);
+      bp.frequency.exponentialRampToValueAtTime(2400, t + 1.2);
 
-      const g = this._sendMusic(t, 0, 0.35, this.bedBus);
+      const g = this._sendMusic(t, 0, 0.25, this.bedBus);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.09, t + 1.0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
 
       src.connect(bp);
       bp.connect(g);
       src.start(t);
-      src.stop(t + 1.95);
+      src.stop(t + 1.4);
 
-      this._rhodesPad(CHORDS[0].notes, t + 0.1, 1.85, 0.07);
+      const s16 = this._stepDur();
+      [64, 68, 71, 76].forEach((m, i) => {
+        this._feltPluck(m, t + 0.08 + i * s16, 0.13, 0.65, -0.35 + i * 0.22, 0.26);
+      });
     }
 
     start() {
@@ -589,14 +499,13 @@
       const beat = 60 / this.bpm;
       const now = this.now();
       const aligned = now + beat - ((now - this.t0) % beat + beat) % beat;
-      this.grooveBase = Math.max(now + 0.02, aligned);
+      this.grooveBase = Math.max(now + 0.015, aligned);
       this.nextStep = 0;
       this.playingGroove = true;
 
       const s16 = this._stepDur();
-      const arp = [60, 64, 67, 72, 76];
-      arp.forEach((m, i) => {
-        this._feltGlassKey(m, now + 0.02 + i * s16, 0.085, 0.9, -0.3 + i * 0.15, 0.38);
+      [64, 66, 68, 71, 76].forEach((m, i) => {
+        this._feltPluck(m, now + 0.015 + i * s16, 0.125, 0.45, -0.3 + i * 0.15, 0.24);
       });
 
       this.scheduleUntil(this.now() + 2.0);
@@ -621,10 +530,10 @@
       const area = clamp((w * h) / Math.max(1, vw * vh), 0, 1);
       const oct = area > 0.1 ? -1 : area > 0.015 ? 0 : 1;
       const deg = Math.min(4, Math.floor(clamp(x / Math.max(1, vw), 0, 0.999) * 5));
-      const midi = BASE_C4 + oct * 12 + PENTA[deg];
-      const dur = clamp(0.75 + area * 2.2, 0.75, 1.5);
-      const gain = clamp(0.08 + area * 0.12, 0.08, 0.115);
-      this._feltGlassKey(midi, slot.when, gain, dur, this._pan(x, vw), 0.38);
+      const midi = BASE_E4 + oct * 12 + PENTA[deg];
+      const dur = clamp(0.5 + area * 1.4, 0.5, 1.0);
+      const gain = clamp(0.085 + area * 0.09, 0.085, 0.13);
+      this._feltPluck(midi, slot.when, gain, dur, this._pan(x, vw), 0.24);
     }
 
     finale() {
@@ -636,11 +545,9 @@
       const now = this.now();
       const k = Math.max(0, Math.ceil((now + 0.02 - this.grooveBase) / barDur));
       const barTime = Math.max(now + 0.03, this.grooveBase + k * barDur);
-      const chord = [60, 64, 67, 71, 74, 76]; // Cmaj9
-      chord.forEach((m, i) => {
-        this._feltGlassKey(m, barTime + i * 0.04, 0.095, 2.4, -0.45 + (i / 5) * 0.9, 0.42);
+      [52, 59, 64, 66, 68, 71, 76].forEach((m, i) => {
+        this._feltPluck(m, barTime + i * 0.04, 0.145, 1.5, -0.45 + (i / 6) * 0.9, 0.3);
       });
-      this._rhodesPad(CHORDS[0].notes, barTime, 4.0, 0.07);
     }
 
     release() {
@@ -648,26 +555,9 @@
       this._stopScheduler();
       if (!this.readyMusic()) return;
       const t = this.now() + 0.01;
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      src.loop = true;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.Q.setValueAtTime(1.0, t);
-      bp.frequency.setValueAtTime(2400, t);
-      bp.frequency.exponentialRampToValueAtTime(200, t + 0.95);
-
-      const g = this._sendMusic(t, 0, 0.3, this.bedBus);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.085, t + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-
-      src.connect(bp);
-      bp.connect(g);
-      src.start(t);
-      src.stop(t + 1.05);
-
-      this._feltGlassKey(48, t + 0.05, 0.11, 2.0, 0, 0.4);
+      [76, 71, 68, 64].forEach((m, i) => {
+        this._feltPluck(m, t + i * 0.06, 0.11, 0.85, 0.25 - i * 0.16, 0.25);
+      });
     }
 
     close(fade = 0.35) {
@@ -679,7 +569,7 @@
       this.out.gain.setTargetAtTime(0, t, Math.max(0.03, fade / 3));
     }
 
-    // ---- 上游原版机械打字/交互音效（sfxBus 1.25 温和提亮，不进混响、不量化） ----
+    // ---- 128 BPM 节拍重音 + 高速连打上游原版机械打字音效（sfxBus 1.45，不进混响） ----
 
     _tick(when, pan, freq, q, vel, len) {
       const ctx = this.ctx;
@@ -712,20 +602,29 @@
       );
     }
 
+    _beatAccent(t) {
+      const eighth = 60 / this.bpm / 2;
+      const rel = ((t - this.grooveBase) % eighth + eighth) % eighth;
+      const dist = Math.min(rel, eighth - rel);
+      return dist < 0.065 ? 1.24 : 0.82;
+    }
+
     key(x, vw, id, n = 1, space = 0) {
       if (!this.readyTyping()) return;
       const t = this.now();
-      if (t - (this.lastKey.get(id) ?? -1) < 0.024) return;
+      if (t - (this.lastKey.get(id) ?? -1) < 0.014) return;
       this.keyTimes = this.keyTimes.filter((k) => t - k < 1);
-      if (this.keyTimes.length > 80) return;
+      if (this.keyTimes.length > 120) return;
       this.lastKey.set(id, t);
 
       const pan = this._pan(x, vw);
-      let at = t + 0.004;
-      for (let k = 0; k < Math.min(n, 3) && this.keyTimes.length <= 80; k++) {
+      let at = t + 0.003;
+      const count = Math.min(4, Math.max(1, n | 0));
+      for (let k = 0; k < count && this.keyTimes.length <= 120; k++) {
         this.keyTimes.push(t);
-        this._clack(at, pan, !!space && k === 0, rand(0.75, 1));
-        at += rand(0.018, 0.032);
+        const accent = this._beatAccent(at);
+        this._clack(at, pan, !!space && k === 0, rand(0.8, 1.0) * accent);
+        at += rand(0.011, 0.02);
       }
     }
 
