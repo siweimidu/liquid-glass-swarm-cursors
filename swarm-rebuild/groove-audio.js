@@ -82,7 +82,7 @@
       musicBus.gain.value = this.musicOn ? 0.78 : 0;
 
       const sfxBus = ctx.createGain();
-      sfxBus.gain.value = this.typingOn ? 1.35 : 0;
+      sfxBus.gain.value = this.typingOn ? 1.25 : 0;
 
       const bedBus = ctx.createGain();
       bedBus.gain.value = 1.0;
@@ -145,7 +145,7 @@
           this.bedBus.gain.setValueAtTime(1.0, t);
         }
         this._ramp(this.musicBus, this.musicOn, 0.78);
-        this._ramp(this.sfxBus, this.typingOn, 1.35);
+        this._ramp(this.sfxBus, this.typingOn, 1.25);
       }
       this.resume();
     }
@@ -204,7 +204,7 @@
 
     setTyping(on) {
       this.typingOn = !!on;
-      this._ramp(this.sfxBus, this.typingOn, 1.35);
+      this._ramp(this.sfxBus, this.typingOn, 1.25);
       if (this.typingOn) this.resume();
     }
 
@@ -604,10 +604,7 @@
     }
 
     place(kind, x, y, w, h, vw, vh, fs = 0) {
-      if (kind === "text" || kind === "edit" || kind === "line") {
-        if (this.readyTyping()) this._clack(this.now() + 0.003, this._pan(x, vw), false, 0.65);
-        return;
-      }
+      if (kind === "text" || kind === "edit" || kind === "line") return;
       if (!this.readyMusic()) return;
 
       const now = this.now();
@@ -682,7 +679,7 @@
       this.out.gain.setTargetAtTime(0, t, Math.max(0.03, fade / 3));
     }
 
-    // ---- 原项目纯过滤白噪声放大版机械打字/交互音效（sfxBus 1.35，不进混响、不量化） ----
+    // ---- 上游原版机械打字/交互音效（sfxBus 1.25 温和提亮，不进混响、不量化） ----
 
     _tick(when, pan, freq, q, vel, len) {
       const ctx = this.ctx;
@@ -693,73 +690,70 @@
       bp.frequency.setValueAtTime(freq, when);
       bp.Q.setValueAtTime(q, when);
       const g = this._sendSfx(when, pan);
-      g.gain.setValueAtTime(0.0001, when);
+      g.gain.setValueAtTime(0, when);
       g.gain.linearRampToValueAtTime(vel, when + 0.0008);
       g.gain.exponentialRampToValueAtTime(0.0004, when + len);
       src.connect(bp);
       bp.connect(g);
-      src.start(when, Math.random() * 1.1);
+      src.start(when, Math.random() * 1.2);
       src.stop(when + len + 0.02);
+      src.onended = () => g.disconnect();
     }
 
     _clack(when, pan, space, vel = 1) {
-      // 上层清脆机械轴心声（~1.8x 原音量）+ 下层轴体低频“笃”声
-      this._tick(when, pan, rand(3600, 5600), 2.2, rand(0.36, 0.54) * vel, rand(0.007, 0.012));
+      this._tick(when, pan, rand(3600, 5600), 2.2, rand(0.2, 0.3) * vel, rand(0.006, 0.011));
       this._tick(
         when + rand(0.001, 0.005),
         pan,
         space ? rand(380, 560) : rand(850, 1500),
         1.6,
-        (space ? 0.46 : rand(0.24, 0.36)) * vel,
-        space ? 0.068 : rand(0.026, 0.044)
+        (space ? 0.26 : rand(0.13, 0.2)) * vel,
+        space ? 0.065 : rand(0.025, 0.042)
       );
     }
 
     key(x, vw, id, n = 1, space = 0) {
       if (!this.readyTyping()) return;
-      const now = this.now();
-      if (now - (this.lastKey.get(id) ?? -1) < 0.024) return;
-      this.keyTimes = this.keyTimes.filter((t) => now - t < 1);
-      if (this.keyTimes.length >= 40) return;
-      this.lastKey.set(id, now);
+      const t = this.now();
+      if (t - (this.lastKey.get(id) ?? -1) < 0.024) return;
+      this.keyTimes = this.keyTimes.filter((k) => t - k < 1);
+      if (this.keyTimes.length > 80) return;
+      this.lastKey.set(id, t);
 
       const pan = this._pan(x, vw);
-      let at = now + 0.003;
-      const burst = Math.min(3, Math.max(1, n | 0));
-      for (let k = 0; k < burst && this.keyTimes.length < 40; k++) {
-        this.keyTimes.push(now);
-        const drop = 1 / Math.sqrt(1 + 0.08 * this.keyTimes.length);
-        this._clack(at, pan, !!space && k === 0, rand(0.85, 1.05) * drop);
+      let at = t + 0.004;
+      for (let k = 0; k < Math.min(n, 3) && this.keyTimes.length <= 80; k++) {
+        this.keyTimes.push(t);
+        this._clack(at, pan, !!space && k === 0, rand(0.75, 1));
         at += rand(0.018, 0.032);
       }
     }
 
     press(x, vw) {
       if (!this.readyTyping()) return;
-      const now = this.now();
-      this.pressTimes = this.pressTimes.filter((t) => now - t < 1);
-      if (this.pressTimes.length >= 40) return;
-      this.pressTimes.push(now);
+      const t = this.now();
+      this.pressTimes = this.pressTimes.filter((k) => t - k < 1);
+      if (this.pressTimes.length > 40) return;
+      this.pressTimes.push(t);
 
       const pan = this._pan(x, vw);
-      const t = now + 0.003;
-      this._tick(t, pan, rand(2100, 2700), 4, 0.52, 0.012);
-      this._tick(t + 0.002, pan, rand(650, 850), 2, 0.28, 0.022);
-      this._tick(t + rand(0.055, 0.075), pan, rand(2900, 3400), 4, 0.25, 0.008);
+      this._tick(t + 0.004, pan, rand(2100, 2700), 4, 0.32, 0.012);
+      this._tick(t + 0.005, pan, rand(650, 850), 2, 0.16, 0.022);
+      this._tick(t + rand(0.055, 0.075), pan, rand(2900, 3400), 4, 0.15, 0.008);
     }
 
     grow(step, x, vw) {
       if (!this.readyTyping()) return;
-      const t = this.now() + 0.003;
-      this._tick(t, this._pan(x, vw), 2400 + step * 260, 5, 0.24, 0.011);
+      const t = this.now() + 0.004;
+      this._tick(t, this._pan(x, vw), 2400 + step * 260, 5, 0.12, 0.01);
     }
 
     snap(x, vw) {
       if (!this.readyTyping()) return;
-      const t = this.now() + 0.003;
+      const t = this.now() + 0.004;
       const pan = this._pan(x, vw);
-      this._tick(t, pan, 4800, 3, 0.56, 0.013);
-      this._tick(t + 0.002, pan, 1200, 2, 0.34, 0.032);
+      this._tick(t, pan, 4800, 3, 0.36, 0.012);
+      this._tick(t + 0.002, pan, 1200, 2, 0.2, 0.03);
     }
   }
 
