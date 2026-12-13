@@ -198,6 +198,7 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
       "https://tailwindcss.com/",
       "https://dash.cloudflare.com/",
       "https://vault.hyperiux.com/effects/cursor-effects/liquid-glass-cursor",
+      "https://cpp-3d-styles.petergostev.chatgpt.site/",
     ];
 
     const assetBootstrap = extId
@@ -241,19 +242,24 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
             const csBtn = hr.querySelector('[data-a="cstyle"][data-v="sky-glass"]');
             const cminEl = hr.querySelector('[data-a="cmin"]');
             const cmaxEl = hr.querySelector('[data-a="cmax"]');
+            const siBtn = hr.querySelector('[data-a="skip-intro"]');
             if (packBtn) packBtn.click();
             if (csBtn) csBtn.click();
+            if (siBtn) siBtn.click();
             if (cminEl && cmaxEl) {
               cminEl.value = "15"; cminEl.dispatchEvent(new Event("input", { bubbles: true }));
               cmaxEl.value = "35"; cmaxEl.dispatchEvent(new Event("input", { bubbles: true }));
             }
-            menuWorks = menuOpen && a.sfx?.soundPack === "upstream" && a.view?.cursorAtlas?.cursorStyle === "sky-glass" && a.engine?.density?.min === 15 && a.engine?.density?.max === 35;
+            menuWorks = menuOpen && a.sfx?.soundPack === "upstream" && a.view?.cursorAtlas?.cursorStyle === "sky-glass" && !!window.__swarmGlassConfig?.skipIntro && a.engine?.density?.min === 15 && a.engine?.density?.max === 35;
+            if (siBtn) siBtn.click();
             if (cminEl && cmaxEl) {
-              cminEl.value = "10"; cminEl.dispatchEvent(new Event("input", { bubbles: true }));
-              cmaxEl.value = "48"; cmaxEl.dispatchEvent(new Event("input", { bubbles: true }));
+              cminEl.value = "4"; cminEl.dispatchEvent(new Event("input", { bubbles: true }));
+              cmaxEl.value = "32"; cmaxEl.dispatchEvent(new Event("input", { bubbles: true }));
             }
             bMore.click();
           }
+          const idleWandering = a && a.engine ? a.engine.cursors.filter((c) => !c.task && !c.leaving && !c.follow && c.idleFor > 0.35).length : -1;
+          const capturedMediaCount = a && a.model ? a.model.items.filter((it) => it.kind === "image" && it.sig && it.sig.startsWith("shot:")).length : 0;
           return {
             hasApp: !!a,
             hasDualHost,
@@ -261,6 +267,8 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
             recHudLabel: bRecHud,
             hasMoreBtn: !!bMore,
             menuWorks,
+            idleWandering,
+            capturedMediaCount,
             backend: w && w.backend,
             items: a && a.model ? a.model.items.length : 0,
             tasks: a && a.model ? a.model.tasks.length : 0,
@@ -393,6 +401,34 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
       expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? { hasMouse: !!e.mouse, cursorsReturned: e.cursors.length } : null; })()`,
     });
     console.log("POST_COMPLETE_ORBIT_CHECK:", JSON.stringify({ zeroAfterLeave, ...orbitRes.result?.value, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
+
+    // 6) skipIntro direct build check
+    errs.length = 0;
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4183/demo/index.html" });
+    await sleep(500);
+    await cdp.send("Runtime.evaluate", {
+      expression: `window.__swarmGlassConfig = { skipIntro: true, cursorMin: 4, cursorMax: 16 };`,
+    });
+    const tSkipStart = Date.now();
+    await cdp.send("Runtime.evaluate", { expression: wasmCode });
+    await cdp.send("Runtime.evaluate", { expression: lgCode });
+    await cdp.send("Runtime.evaluate", { expression: grooveCode });
+    await cdp.send("Runtime.evaluate", { expression: swarmCode });
+    let skipStartedMs = -1;
+    let skipIntroGone = false;
+    for (let i = 0; i < 30; i++) {
+      await sleep(100);
+      const st = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => { const a = window.__swarmRebuild?.app; return { started: !!a?.engine?.started, gone: !!a?.view?.intro?.classList?.contains("gone"), max: a?.engine?.density?.max }; })()`,
+      });
+      if (st.result?.value?.started) {
+        skipStartedMs = Date.now() - tSkipStart;
+        skipIntroGone = !!st.result.value.gone;
+        break;
+      }
+    }
+    console.log("SKIP_INTRO_CHECK:", JSON.stringify({ skipStartedMs, skipIntroGone, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
 
     cdp.close();
   } finally {

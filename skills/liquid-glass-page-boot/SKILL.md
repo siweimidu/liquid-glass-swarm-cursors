@@ -48,7 +48,10 @@ description: 一句话为任意网页或前端项目的开屏启动效果加上�
     preset: "clear",             // "clear" 水晶通透 | "frosted" 柔雾磨砂 | "minimal" 极简无尺
     theme: "auto",               // "auto" 自动适配深浅 | "light" 铂金白 | "dark" 黑曜灰
     cursorStyle: "crystal",      // "crystal" 无色水晶 | "classic-glass" 经典黑玻 | "vision" VisionOS | "sky-glass" 天蓝玻璃
-    swarmDensity: "standard",    // "standard"(48) | "dense"(120) | "mega"(240) | "ultra"(500)
+    swarmDensity: "standard",    // "standard"(24) | "dense"(48) | "mega"(72) | "ultra"(120)
+    cursorMin: 4,                // 最少游标数 (1..120)
+    cursorMax: 32,               // 最多游标数 (1..120)
+    skipIntro: false,            // 设为 true 可跳过开场绕图标旋转，直接开始建站
     soundPack: "groove",         // "groove" 动感律动 | "upstream" 原版空灵 | "lofi" Lo-Fi
     showRulers: true,
     refraction: true,

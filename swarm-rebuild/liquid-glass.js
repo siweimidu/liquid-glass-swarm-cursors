@@ -10,10 +10,10 @@
   "use strict";
 
   const DENSITY_PROFILES = Object.freeze({
-    standard: Object.freeze({ min: 10, max: 48, flock: 48, intro: 20 }),
-    dense: Object.freeze({ min: 20, max: 120, flock: 120, intro: 48 }),
-    mega: Object.freeze({ min: 36, max: 240, flock: 240, intro: 90 }),
-    ultra: Object.freeze({ min: 64, max: 500, flock: 500, intro: 180 }),
+    standard: Object.freeze({ min: 4, max: 24, flock: 20, intro: 14 }),
+    dense: Object.freeze({ min: 8, max: 48, flock: 28, intro: 20 }),
+    mega: Object.freeze({ min: 12, max: 72, flock: 36, intro: 26 }),
+    ultra: Object.freeze({ min: 16, max: 120, flock: 36, intro: 32 }),
   });
 
   const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass"]);
@@ -22,9 +22,10 @@
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
-    swarmDensity: "standard", // "standard" (48) | "dense" (120) | "mega" (240) | "ultra" (500)
-    cursorMin: 10,            // 游标数量下限（1..500）
-    cursorMax: 48,            // 游标数量上限（cursorMin..500）
+    swarmDensity: "standard", // "standard" (24) | "dense" (48) | "mega" (72) | "ultra" (120)
+    cursorMin: 4,             // 游标数量下限（1..120）
+    cursorMax: 32,            // 游标数量上限（cursorMin..120）
+    skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
     soundPack: "groove",      // "groove" | "upstream" | "lofi"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
@@ -81,9 +82,10 @@
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
     const baseProf = DENSITY_PROFILES[swarmDensity];
     const rawMin = typeof src.cursorMin === "number" && !Number.isNaN(src.cursorMin) ? Math.round(src.cursorMin) : baseProf.min;
-    const cursorMin = Math.max(1, Math.min(500, rawMin));
+    const cursorMin = Math.max(1, Math.min(120, rawMin));
     const rawMax = typeof src.cursorMax === "number" && !Number.isNaN(src.cursorMax) ? Math.round(src.cursorMax) : baseProf.max;
-    const cursorMax = Math.max(cursorMin, Math.min(500, rawMax));
+    const cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
+    const skipIntro = typeof src.skipIntro === "boolean" ? src.skipIntro : DEFAULT_CONFIG.skipIntro;
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
     const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
     const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
@@ -108,6 +110,7 @@
       swarmDensity,
       cursorMin,
       cursorMax,
+      skipIntro,
       cursorStyle,
       soundPack,
       musicVol,

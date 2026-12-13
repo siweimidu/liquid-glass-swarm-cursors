@@ -127,7 +127,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     }
   });
 
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: 960, maxHeight: 600, everyNthFrame: 1 });
   const result = await fn();
   recording = false;
   await cdp.send("Page.stopScreencast").catch(() => {});

@@ -13,6 +13,7 @@ const rngCMin = $("#opt-cmin-rng");
 const numCMin = $("#opt-cmin-num");
 const rngCMax = $("#opt-cmax-rng");
 const numCMax = $("#opt-cmax-num");
+const chkSkipIntro = $("#opt-skip-intro");
 const chkRefract = $("#opt-refraction");
 const chkDisp = $("#opt-dispersion");
 const chkRulers = $("#opt-rulers");
@@ -38,8 +39,9 @@ const DEFAULT_GLASS = {
   cursorStyle: "crystal",
   soundPack: "groove",
   swarmDensity: "standard",
-  cursorMin: 10,
-  cursorMax: 48,
+  cursorMin: 4,
+  cursorMax: 32,
+  skipIntro: false,
   refraction: true,
   dispersion: true,
   showRulers: true,
@@ -195,12 +197,13 @@ async function renderGlass() {
   for (const r of cursorStyleRadios) r.checked = r.value === (cfg.cursorStyle || "crystal");
   for (const r of soundPackRadios) r.checked = r.value === (cfg.soundPack || "groove");
   for (const r of densityRadios) r.checked = r.value === (cfg.swarmDensity || "standard");
-  const cmin = Math.max(1, Math.min(500, Math.round(typeof cfg.cursorMin === "number" ? cfg.cursorMin : 10)));
-  const cmax = Math.max(cmin, Math.min(500, Math.round(typeof cfg.cursorMax === "number" ? cfg.cursorMax : 48)));
-  if (rngCMin) rngCMin.value = String(Math.min(200, cmin));
+  const cmin = Math.max(1, Math.min(120, Math.round(typeof cfg.cursorMin === "number" ? cfg.cursorMin : 4)));
+  const cmax = Math.max(cmin, Math.min(120, Math.round(typeof cfg.cursorMax === "number" ? cfg.cursorMax : 32)));
+  if (rngCMin) rngCMin.value = String(Math.min(60, cmin));
   if (numCMin) numCMin.value = String(cmin);
   if (rngCMax) rngCMax.value = String(cmax);
   if (numCMax) numCMax.value = String(cmax);
+  if (chkSkipIntro) chkSkipIntro.checked = !!cfg.skipIntro;
   if (chkRefract) chkRefract.checked = !!cfg.refraction;
   if (chkDisp) {
     chkDisp.checked = !!cfg.dispersion;
@@ -260,22 +263,22 @@ for (const r of themeRadios) r.addEventListener("change", () => r.checked && sav
 for (const r of cursorStyleRadios) r.addEventListener("change", () => r.checked && saveGlass({ cursorStyle: r.value }));
 for (const r of soundPackRadios) r.addEventListener("change", () => r.checked && saveGlass({ soundPack: r.value }));
 const PRESET_BOUNDS = {
-  standard: [10, 48],
-  dense: [20, 120],
-  mega: [36, 240],
-  ultra: [64, 500],
+  standard: [4, 24],
+  dense: [8, 48],
+  mega: [12, 72],
+  ultra: [16, 120],
 };
 for (const r of densityRadios) {
   r.addEventListener("change", () => {
     if (!r.checked) return;
-    const b = PRESET_BOUNDS[r.value] || [10, 48];
+    const b = PRESET_BOUNDS[r.value] || [4, 24];
     saveGlass({ swarmDensity: r.value, cursorMin: b[0], cursorMax: b[1] });
   });
 }
 async function updateBounds(nextMin, nextMax, changed) {
   const cur = await loadGlassConfig();
-  let cmin = Math.max(1, Math.min(500, Math.round(nextMin ?? cur.cursorMin ?? 10)));
-  let cmax = Math.max(1, Math.min(500, Math.round(nextMax ?? cur.cursorMax ?? 48)));
+  let cmin = Math.max(1, Math.min(120, Math.round(nextMin ?? cur.cursorMin ?? 4)));
+  let cmax = Math.max(1, Math.min(120, Math.round(nextMax ?? cur.cursorMax ?? 32)));
   if (changed === "min" && cmin > cmax) cmax = cmin;
   if (changed === "max" && cmax < cmin) cmin = cmax;
   if (cmax < cmin) cmax = cmin;
@@ -285,6 +288,7 @@ if (rngCMin) rngCMin.addEventListener("input", () => updateBounds(Number(rngCMin
 if (numCMin) numCMin.addEventListener("change", () => updateBounds(Number(numCMin.value), undefined, "min"));
 if (rngCMax) rngCMax.addEventListener("input", () => updateBounds(undefined, Number(rngCMax.value), "max"));
 if (numCMax) numCMax.addEventListener("change", () => updateBounds(undefined, Number(numCMax.value), "max"));
+if (chkSkipIntro) chkSkipIntro.addEventListener("change", () => saveGlass({ skipIntro: chkSkipIntro.checked }));
 if (chkRefract) chkRefract.addEventListener("change", () => saveGlass({ refraction: chkRefract.checked }));
 if (chkDisp) chkDisp.addEventListener("change", () => saveGlass({ dispersion: chkDisp.checked }));
 if (chkRulers) chkRulers.addEventListener("change", () => saveGlass({ showRulers: chkRulers.checked }));

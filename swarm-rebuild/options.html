@@ -235,26 +235,30 @@
       <label class="seg"><input type="radio" name="cursorStyle" value="sky-glass"><strong>天蓝玻璃</strong><small>浅蓝晶透</small></label>
     </div>
 
-    <legend>游标群规模（Rust/WASM O(N) 空间哈希内核）</legend>
+    <legend>游标群规模与上下限（每个游标 1 对 1 负责具体元素，杜绝闲置乱逛）</legend>
     <div class="seg-row-4" role="radiogroup" aria-label="游标群规模">
-      <label class="seg"><input type="radio" name="density" value="standard" checked><strong>标准 48</strong><small>轻量均衡</small></label>
-      <label class="seg"><input type="radio" name="density" value="dense"><strong>密集 120</strong><small>协同流畅</small></label>
-      <label class="seg"><input type="radio" name="density" value="mega"><strong>双百 240</strong><small>高密阵列</small></label>
-      <label class="seg"><input type="radio" name="density" value="ultra"><strong>五百 500</strong><small>极限满帧</small></label>
+      <label class="seg"><input type="radio" name="density" value="standard" checked><strong>轻量 24</strong><small>精简干练</small></label>
+      <label class="seg"><input type="radio" name="density" value="dense"><strong>均衡 48</strong><small>协同推荐</small></label>
+      <label class="seg"><input type="radio" name="density" value="mega"><strong>高密 72</strong><small>多核满载</small></label>
+      <label class="seg"><input type="radio" name="density" value="ultra"><strong>上限 120</strong><small>极限全速</small></label>
     </div>
 
     <div class="vol-row" style="margin-top: 2px; margin-bottom: 14px;">
       <label class="vol-box">
-        <span class="vol-head"><span>游标下限（最少游标）</span><input type="number" id="opt-cmin-num" class="num-inp" min="1" max="500" value="10"></span>
-        <input type="range" id="opt-cmin-rng" min="1" max="200" value="10">
+        <span class="vol-head"><span>游标下限（最少游标）</span><input type="number" id="opt-cmin-num" class="num-inp" min="1" max="120" value="4"></span>
+        <input type="range" id="opt-cmin-rng" min="1" max="60" value="4">
       </label>
       <label class="vol-box">
-        <span class="vol-head"><span>游标上限（最多游标）</span><input type="number" id="opt-cmax-num" class="num-inp" min="1" max="500" value="48"></span>
-        <input type="range" id="opt-cmax-rng" min="1" max="500" value="48">
+        <span class="vol-head"><span>游标上限（最多游标）</span><input type="number" id="opt-cmax-num" class="num-inp" min="1" max="120" value="32"></span>
+        <input type="range" id="opt-cmax-rng" min="1" max="120" value="32">
       </label>
     </div>
 
     <div class="toggles">
+      <label class="chk">
+        <div><span>跳过开场绕标旋转，直接开始建站</span><small>开启后不再等待围绕网站图标的开场动效，页面加载完立刻拆解构建</small></div>
+        <span class="switch"><input type="checkbox" id="opt-skip-intro"><span class="slider"></span></span>
+      </label>
       <label class="chk">
         <div><span>边缘 SDF 透镜折射</span><small>沿圆角倒角产生真实弯折光学畸变</small></div>
         <span class="switch"><input type="checkbox" id="opt-refraction" checked><span class="slider"></span></span>

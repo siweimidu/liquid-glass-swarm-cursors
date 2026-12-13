@@ -29,25 +29,25 @@
     "Ida", "Yukihiro", "Shafi", "Leslie", "Jean", "Vint", "Lynn", "Bram",
   ];
   const RULER = 22;
-  const DEFAULT_DENSITY = { min: 10, max: 48, flock: 48, intro: 20 };
+  const DEFAULT_DENSITY = { min: 4, max: 24, flock: 20, intro: 14 };
   function getDensity(cfg) {
     const k = cfg && cfg.swarmDensity;
     let d = DEFAULT_DENSITY;
     if (LG && LG.DENSITY_PROFILES && k in LG.DENSITY_PROFILES) d = LG.DENSITY_PROFILES[k];
-    else if (k === "dense") d = { min: 20, max: 120, flock: 120, intro: 48 };
-    else if (k === "mega") d = { min: 36, max: 240, flock: 240, intro: 90 };
-    else if (k === "ultra") d = { min: 64, max: 500, flock: 500, intro: 180 };
+    else if (k === "dense") d = { min: 8, max: 48, flock: 28, intro: 20 };
+    else if (k === "mega") d = { min: 12, max: 72, flock: 36, intro: 26 };
+    else if (k === "ultra") d = { min: 16, max: 120, flock: 36, intro: 32 };
     const hasCustomMin = cfg && typeof cfg.cursorMin === "number" && !Number.isNaN(cfg.cursorMin);
     const hasCustomMax = cfg && typeof cfg.cursorMax === "number" && !Number.isNaN(cfg.cursorMax);
-    let min = clamp(Math.round(hasCustomMin ? cfg.cursorMin : d.min), 1, 500);
-    let max = clamp(Math.round(hasCustomMax ? cfg.cursorMax : d.max), min, 500);
-    const userCustomizedBounds = (hasCustomMin && min !== 10) || (hasCustomMax && max !== 48);
+    let min = clamp(Math.round(hasCustomMin ? cfg.cursorMin : d.min), 1, 120);
+    let max = clamp(Math.round(hasCustomMax ? cfg.cursorMax : d.max), min, 120);
+    const userCustomizedBounds = (hasCustomMin && min !== 4) || (hasCustomMax && max !== 32);
     if (!userCustomizedBounds && typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth < 600) {
-      min = Math.min(min, 8);
-      max = Math.max(min, Math.min(max, 28));
+      min = Math.min(min, 4);
+      max = Math.max(min, Math.min(max, 18));
     }
-    const flock = max;
-    const intro = clamp(Math.round(min + (max - min) * 0.25), min, Math.min(max, 180));
+    const flock = Math.min(max, 36);
+    const intro = clamp(Math.round(min + (max - min) * 0.25), min, Math.min(max, 32));
     return { min, max, flock, intro };
   }
   const MAX_ITEMS = 4000;
@@ -899,11 +899,18 @@
         return { el: m, sig: src.slice(0, 120) + src.length };
       };
       if (tag === "canvas" || tag === "iframe" || tag === "embed" || tag === "object") {
-        // 底层全屏背景 Canvas（如 -z-1 Three.js/2D 背景）优先直接拷贝离屏 Canvas 像素
-        if (tag === "canvas" && ctx && (ctx.layer === "under" || (r.width >= innerWidth * 0.72 && r.height >= innerHeight * 0.72 && document.querySelector("iframe")))) {
+        // 仅当页面确实存在可见大型 iframe 时，将全屏底层 canvas 视为透明穿透层；否则（如 1x1 隐藏统计 iframe）正常截取 WebGL 画面
+        const hasLargeIframe = () => {
+          for (const f of document.querySelectorAll("iframe")) {
+            const fr = f.getBoundingClientRect();
+            if (fr.width > 120 && fr.height > 120) return true;
+          }
+          return false;
+        };
+        if (tag === "canvas" && ctx && (ctx.layer === "under" || (r.width >= innerWidth * 0.72 && r.height >= innerHeight * 0.72 && hasLargeIframe()))) {
           const own = canvasPixels(el);
           if (own) return { el: own, sig: `canvas:${own.width}x${own.height}` };
-          if (document.querySelector("iframe")) {
+          if (hasLargeIframe()) {
             const bg = document.createElement("div");
             bg.setAttribute("style", "background:transparent;");
             return { el: bg, sig: "canvas-under" };
@@ -1906,8 +1913,8 @@
     <label class="hm-slider-lbl">打字 <input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
   </div>
   <div class="hm-row hm-sliders">
-    <label class="hm-slider-lbl">最少游标 <b data-a="cmin-val">10</b><input type="range" min="1" max="200" step="1" data-a="cmin" value="10" /></label>
-    <label class="hm-slider-lbl">最多游标 <b data-a="cmax-val">48</b><input type="range" min="1" max="500" step="1" data-a="cmax" value="48" /></label>
+    <label class="hm-slider-lbl">最少游标 <b data-a="cmin-val">4</b><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
+    <label class="hm-slider-lbl">最多游标 <b data-a="cmax-val">32</b><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
   </div>
   <div class="hm-row">
     <span class="hm-lbl">光标外形</span>
@@ -1921,6 +1928,7 @@
   <div class="hm-row">
     <span class="hm-lbl">画面与控制</span>
     <div class="hm-pills">
+      <button data-a="skip-intro" title="跳过开场围绕网站图标旋转动画，直接建站">跳过开场</button>
       <button data-a="rec-hud" class="rec-opt">成片无栏</button>
       <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
     </div>
@@ -2905,7 +2913,8 @@
       this._burstPt = null;
       this.density = getDensity(view.glassConfig);
       const vp = this.vp;
-      for (let n = 0; n < this.density.intro; n++) {
+      const introCount = view.glassConfig && view.glassConfig.skipIntro ? 0 : this.density.intro;
+      for (let n = 0; n < introCount; n++) {
         const side = n % 2 === 0;
         const p = this.fromViewport(side ? vp.ox - 40 - rand(0, 200) : vp.ox + vp.vw + 40 + rand(0, 200), vp.oy + rand(0.05, 0.95) * vp.vh);
         const c = this.makeCursor(p.x, p.y, n < this.density.min);
@@ -3225,10 +3234,11 @@
 
       const den = this.density || DEFAULT_DENSITY;
       this.spawnCooldown -= dt;
-      const want = clamp(den.min + Math.floor(this.vel / 40) + Math.floor(avail.length / 2), den.min, den.max);
-      const active = this.cursors.filter((c) => !c.leaving).length;
       const busy = this.cursors.filter((c) => c.task).length;
-      if (active < want && avail.length > active - busy && this.spawnCooldown <= 0) {
+      const workDemand = busy + avail.length;
+      const want = workDemand === 0 ? 0 : clamp(Math.min(workDemand, den.max), Math.min(den.min, workDemand), den.max);
+      const active = this.cursors.filter((c) => !c.leaving).length;
+      if (avail.length > 0 && active < want && avail.length > active - busy && this.spawnCooldown <= 0) {
         const left = Math.random() < 0.5;
         const p = this.fromViewport(left ? vp.ox - 40 : vp.ox + vp.vw + 40, vp.oy + rand(0.2, 0.8) * vp.vh);
         this.cursors.push(this.makeCursor(p.x, p.y));
@@ -3259,9 +3269,10 @@
         if (c.angle !== 0) c.angle = Math.abs(c.angle) < 0.5 ? 0 : c.angle * (1 - Math.min(1, dt * 10));
         if (!c.task) {
           c.idleFor += dt;
-          if (!c.leaving && c.idleFor > 2.5 && this.cursors.filter((m) => !m.leaving).length > den.min && !c.home) {
+          // 杜绝闲置游标在页面上乱逛：没有可分配元素超过 0.25s 直接飞往右下角退出
+          if (!c.leaving && c.idleFor > 0.25) {
             c.leaving = true;
-            c.gen = this.leave(c);
+            c.gen = this.leave(c, true);
           }
           if (!c.gen) c.gen = this.idle(c);
         }
@@ -3566,19 +3577,8 @@
       }
     }
 
-    *idle(c) {
-      for (;;) {
-        const vp = this.vp;
-        const top = this.viewTop;
-        const bot = this.viewBot;
-        const p = { x: rand(vp.sx + vp.vw * 0.17, vp.sx + vp.vw * 0.83), y: rand(top + (bot - top) * 0.2, top + (bot - top) * 0.8) };
-        yield* this.moveTo(c, p, { speed: 0.35 });
-        let w = rand(0.4, 1.4);
-        while (w > 0) {
-          w -= yield;
-          if (c.y < this.viewTop || c.y > this.viewBot) break;
-        }
-      }
+    *idle() {
+      for (;;) yield;
     }
 
     *leave(c, toBottomRight = false) {
@@ -4445,10 +4445,12 @@
       const cminVal = hr.querySelector('[data-a="cmin-val"]');
       const cmaxEl = hr.querySelector('[data-a="cmax"]');
       const cmaxVal = hr.querySelector('[data-a="cmax-val"]');
-      if (cminEl) cminEl.value = String(Math.min(200, den.min));
+      if (cminEl) cminEl.value = String(Math.min(60, den.min));
       if (cminVal) cminVal.textContent = String(den.min);
-      if (cmaxEl) cmaxEl.value = String(den.max);
+      if (cmaxEl) cmaxEl.value = String(Math.min(120, den.max));
       if (cmaxVal) cmaxVal.textContent = String(den.max);
+      const siBtn = hr.querySelector('[data-a="skip-intro"]');
+      if (siBtn) siBtn.classList.toggle("on", !!cfg.skipIntro);
       const fp = hr.querySelector('[data-a="freeplay"]');
       if (fp) {
         fp.classList.toggle("on", this.freePlay);
@@ -4566,12 +4568,14 @@
       this.renderSoundBtn();
       this.renderRecBtn();
       this.renderMenuUI();
+      const skipIntro = !!(this.view.glassConfig && this.view.glassConfig.skipIntro);
       this.sfx.intro();
       this.view.bg.classList.add("on");
-      this.view.intro.classList.add("on");
+      if (skipIntro) this.view.intro.classList.add("gone");
+      else this.view.intro.classList.add("on");
       if (!window.__swarmBootMode) this.view.hud.classList.add("on");
       const mark = (k) => (this.timing[k] = Math.round(performance.now() - this.t0));
-      await sleep(520);
+      await sleep(skipIntro ? 220 : 520);
       await unhidePage();
       mark("blank");
       if (this.dead) return;
@@ -4601,7 +4605,8 @@
       this.engine.setModel(model);
       this.model = model;
       mark("mount");
-      const wait = (window.__swarmBootMode ? 850 : 1500) - (performance.now() - this.t0);
+      const targetWait = skipIntro ? 0 : window.__swarmBootMode ? 850 : 1500;
+      const wait = targetWait - (performance.now() - this.t0);
       if (wait > 0) await sleep(wait);
       if (this.dead) return;
       this.engine.start();
@@ -4864,10 +4869,10 @@
           let nextMax = curDen.max;
           const v = Math.round(Number(inp.value) || 1);
           if (a === "cmin") {
-            nextMin = clamp(v, 1, 500);
+            nextMin = clamp(v, 1, 120);
             if (nextMin > nextMax) nextMax = nextMin;
           } else {
-            nextMax = clamp(v, 1, 500);
+            nextMax = clamp(v, 1, 120);
             if (nextMax < nextMin) nextMin = nextMax;
           }
           const next = Object.assign({}, base, { cursorMin: nextMin, cursorMax: nextMax });
@@ -4926,6 +4931,13 @@
         } else if (a === "cstyle") {
           const cs = b.dataset.v || "crystal";
           const next = Object.assign({}, window.__swarmGlassConfig || {}, { cursorStyle: cs });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "skip-intro") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { skipIntro: !base.skipIntro });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
           this._persistAudio();
