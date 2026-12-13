@@ -5015,50 +5015,118 @@
         }
       }
 
-      // 4. 全量 fxCanvas 批处理绘制液态玻璃选框与珍珠角点（0 DOM 选框节点操作，彻底消除回流卡顿）
+      // 4. 全量 fxCanvas 批处理绘制多层苹果液态水晶玻璃选框与珍珠角点（0 DOM 选框节点操作，兼具高通透玻璃质感与极速帧率）
       if (ctx && boxes.length) {
         ctx.save();
         for (let i = 0; i < boxes.length; i++) {
           const bx = boxes[i];
-          const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3, 12);
+          const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3.5, 13);
+          const x = bx.x;
+          const y = bx.y;
+          const w = bx.w;
+          const h = bx.h;
+
+          // 对角半透液态玻璃主体填充
+          const bodyGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+          if (bx.accent) {
+            bodyGrad.addColorStop(0, "rgba(64,156,255,0.24)");
+            bodyGrad.addColorStop(0.5, "rgba(10,132,255,0.07)");
+            bodyGrad.addColorStop(1, "rgba(125,211,252,0.18)");
+          } else if (dark) {
+            bodyGrad.addColorStop(0, "rgba(255,255,255,0.22)");
+            bodyGrad.addColorStop(0.48, "rgba(226,232,240,0.06)");
+            bodyGrad.addColorStop(1, "rgba(255,255,255,0.14)");
+          } else {
+            bodyGrad.addColorStop(0, "rgba(255,255,255,0.58)");
+            bodyGrad.addColorStop(0.48, "rgba(241,245,249,0.20)");
+            bodyGrad.addColorStop(1, "rgba(255,255,255,0.44)");
+          }
+
           ctx.beginPath();
-          if (typeof ctx.roundRect === "function") ctx.roundRect(bx.x, bx.y, bx.w, bx.h, rad);
-          else ctx.rect(bx.x, bx.y, bx.w, bx.h);
-          ctx.fillStyle = bx.accent
-            ? (dark ? "rgba(64,156,255,0.12)" : "rgba(10,132,255,0.09)")
-            : (dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.22)");
+          if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, rad);
+          else ctx.rect(x, y, w, h);
+          ctx.fillStyle = bodyGrad;
           ctx.fill();
-          ctx.strokeStyle = bx.accent
-            ? accentLine
-            : (dark ? "rgba(255,255,255,0.54)" : "rgba(15,23,42,0.28)");
-          ctx.lineWidth = 1;
+
+          // 顶部曲面玻璃高光折射层 + 底部微弱反光沿
+          if (w > 24 && h > 16) {
+            ctx.save();
+            ctx.clip();
+            const sheenH = Math.min(h * 0.44, 42);
+            const sheen = ctx.createLinearGradient(0, y, 0, y + sheenH);
+            sheen.addColorStop(0, dark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.44)");
+            sheen.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = sheen;
+            ctx.fillRect(x, y, w, sheenH);
+
+            ctx.beginPath();
+            const insetBot = Math.min(rad * 0.7, 7);
+            ctx.moveTo(x + insetBot, y + h - 1);
+            ctx.lineTo(x + w - insetBot, y + h - 1);
+            ctx.strokeStyle = dark ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.62)";
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 外圈棱镜折射渐变倒角边
+          if (bx.accent) {
+            ctx.strokeStyle = accentLine;
+          } else {
+            const rimGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+            if (dark) {
+              rimGrad.addColorStop(0, "rgba(255,255,255,0.94)");
+              rimGrad.addColorStop(0.45, "rgba(255,255,255,0.26)");
+              rimGrad.addColorStop(1, "rgba(255,255,255,0.78)");
+            } else {
+              rimGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+              rimGrad.addColorStop(0.48, "rgba(15,23,42,0.32)");
+              rimGrad.addColorStop(1, "rgba(255,255,255,0.86)");
+            }
+            ctx.strokeStyle = rimGrad;
+          }
+          ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, rad);
+          else ctx.rect(x, y, w, h);
           ctx.stroke();
 
-          if (bx.w > 22 && bx.h > 14) {
+          // 内嵌高光细边（双层倒角玻璃厚边质感）
+          if (w > 14 && h > 14) {
+            const ir = Math.max(2, rad - 1.25);
             ctx.beginPath();
-            const inset = Math.min(rad * 0.65, 6);
-            ctx.moveTo(bx.x + inset, bx.y + 1);
-            ctx.lineTo(bx.x + bx.w - inset, bx.y + 1);
-            ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.72)";
-            ctx.lineWidth = 0.8;
+            if (typeof ctx.roundRect === "function") ctx.roundRect(x + 1.25, y + 1.25, w - 2.5, h - 2.5, ir);
+            else ctx.rect(x + 1.25, y + 1.25, w - 2.5, h - 2.5);
+            ctx.strokeStyle = bx.accent
+              ? (dark ? "rgba(125,211,252,0.42)" : "rgba(255,255,255,0.72)")
+              : (dark ? "rgba(255,255,255,0.36)" : "rgba(255,255,255,0.88)");
+            ctx.lineWidth = 0.9;
             ctx.stroke();
           }
 
+          // 水晶珍珠角点（带偏心高光反射核）
           if (bx.handles) {
             const pts = [
-              [bx.x, bx.y],
-              [bx.x + bx.w, bx.y],
-              [bx.x, bx.y + bx.h],
-              [bx.x + bx.w, bx.y + bx.h],
+              [x, y],
+              [x + w, y],
+              [x, y + h],
+              [x + w, y + h],
             ];
-            ctx.fillStyle = dark ? "rgba(240,245,252,0.92)" : "rgba(255,255,255,0.96)";
-            ctx.strokeStyle = dark ? "rgba(255,255,255,0.58)" : "rgba(15,23,42,0.28)";
-            ctx.lineWidth = 0.85;
             for (let j = 0; j < 4; j++) {
+              const px = pts[j][0];
+              const py = pts[j][1];
               ctx.beginPath();
-              ctx.arc(pts[j][0], pts[j][1], 3.2, 0, Math.PI * 2);
+              ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+              ctx.fillStyle = dark ? "rgba(241,245,250,0.94)" : "rgba(255,255,255,0.96)";
               ctx.fill();
+              ctx.strokeStyle = dark ? "rgba(255,255,255,0.68)" : "rgba(15,23,42,0.30)";
+              ctx.lineWidth = 0.9;
               ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(px - 1, py - 1, 1.1, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(255,255,255,0.98)";
+              ctx.fill();
             }
           }
         }

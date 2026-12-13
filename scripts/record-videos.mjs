@@ -289,7 +289,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     fs.mkdirSync(repoTmpFrames, { recursive: true });
     const repoShot = await cdp.send("Page.captureScreenshot", { format: "png" });
     await cdp.send("Runtime.evaluate", {
-      expression: `window.__swarmShot = "data:image/png;base64,${repoShot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", cursorStyle: "crystal", swarmDensity: "standard", cursorMin: 4, cursorMax: 24, refraction: true, dispersion: true, showRulers: true, ripples: true, musicOn: true, typingOn: true };`,
+      expression: `window.__swarmShot = "data:image/png;base64,${repoShot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", cursorStyle: "crystal", swarmDensity: "standard", cursorMin: 4, cursorMax: 24, refraction: true, dispersion: true, showRulers: true, ripples: false, musicOn: true, typingOn: true };`,
     });
     await cdp.send("Runtime.evaluate", { expression: wasmCode });
     await cdp.send("Runtime.evaluate", { expression: lgCode });
