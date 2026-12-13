@@ -275,6 +275,24 @@
         <div><span>点击与落位晶莹波纹</span><small>游标点击或元素定型时扩散微光波纹</small></div>
         <span class="switch"><input type="checkbox" id="opt-ripples" checked><span class="slider"></span></span>
       </label>
+      <label class="chk">
+        <div><span>真实像素折射（默认关闭 · 较吃性能）</span><small>采样游标与选框背后的真实页面像素进行透镜折射与微色散，开启后会自动限额降档</small></div>
+        <span class="switch"><input type="checkbox" id="opt-real-refract"><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>声驱涟漪（默认关闭 · 较吃性能）</span><small>用实时音频频谱能量驱动玻璃选框律动呼吸与节拍波纹</small></div>
+        <span class="switch"><input type="checkbox" id="opt-audio-react"><span class="slider"></span></span>
+      </label>
+    </div>
+
+    <div class="custom-aud">
+      <div class="aud-line">
+        <span style="font-weight:600;font-size:12px;">可扩展皮肤/音效包（JSON / SVG）</span>
+        <label class="file-btn"><button type="button">导入 JSON / SVG</button><input type="file" id="file-custom-pack" accept=".json,.svg,application/json,image/svg+xml"></label>
+        <button type="button" id="dl-sample-pack">下载示例模板</button>
+        <button type="button" id="clr-custom-pack">恢复默认</button>
+      </div>
+      <div id="lbl-custom-pack" style="font-size:11.5px;color:var(--text-sub);">支持官方 JSON 皮肤/音效包格式或标准 W3C SVG 光标文件</div>
     </div>
   </fieldset>
 </div>
@@ -318,10 +336,14 @@
 
 <div class="panel">
   <fieldset>
-    <legend>纯净录制模式</legend>
+    <legend>纯净录制模式（右键扩展图标可一键「重构页面并录屏」）</legend>
     <div class="toggles" style="padding-top: 2px; border-top: 0;">
       <label class="chk">
-        <div><span>录制视频中显示控制栏按钮</span><small>关闭时你在屏幕上仍能看到并点击全部按钮，但导出的视频画面纯净无按钮；开启后视频中也会保留底部控制栏。快捷键 R 开始/停止录制。</small></div>
+        <div><span>录屏时自动向下滚动直至重构完成</span><small>默认开启。开启后在录屏期间自动平滑滚动整页，页面重构完毕后自动停止录制并导出视频。</small></div>
+        <span class="switch"><input type="checkbox" id="opt-record-scroll" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>录制视频中显示控制栏按钮</span><small>默认关闭。关闭时你在屏幕上仍能看到并点击全部按钮，但导出的视频画面纯净无按钮；开启后视频中也会保留底部控制栏。快捷键 R 开始/停止录制。</small></div>
         <span class="switch"><input type="checkbox" id="opt-record-hud"><span class="slider"></span></span>
       </label>
     </div>

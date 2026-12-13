@@ -9,10 +9,119 @@
   function boot() {
     if (window.__SWARM_SKIP__) {
 
-  // DeepSeek Harness 工作区监听：当 AI 写入或修改网页后，自动跳转到预览页或刷新并重播零按钮动画
+  // DeepSeek Harness 工作区监听 + AI 改完自动视觉冒烟质检 (Visual Smoke Test)
   (function installDshWatcher() {
     var prefix = window.__LG_DSH_PREFIX__;
     if (!prefix) return;
+    var jsErrors = [];
+    window.addEventListener("error", function (ev) {
+      if (ev && ev.message) jsErrors.push("JS 报错: " + String(ev.message).slice(0, 80));
+    });
+    window.addEventListener("unhandledrejection", function (ev) {
+      var msg = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise 异常";
+      jsErrors.push("异步异常: " + String(msg).slice(0, 80));
+    });
+
+    function runVisualSmokeTest() {
+      if (window.__SWARM_SKIP__) return;
+      var issues = [];
+      for (var i = 0; i < jsErrors.length && i < 4; i++) issues.push(jsErrors[i]);
+      try {
+        var textLen = ((document.body && document.body.innerText) || "").trim().length;
+        var mediaCount = document.querySelectorAll("img, svg, canvas, video").length;
+        if (textLen === 0 && mediaCount === 0) {
+          issues.push("页面白屏：未检测到可见文本或图像/画布元素");
+        }
+        var overflow = document.documentElement.scrollWidth - window.innerWidth;
+        if (overflow > 8) {
+          issues.push("水平溢出：页面宽度超出视口 " + Math.round(overflow) + "px");
+        }
+        var brokenImgs = 0;
+        var imgs = document.querySelectorAll("img");
+        for (var j = 0; j < imgs.length; j++) {
+          if (imgs[j].complete && imgs[j].naturalWidth === 0 && imgs[j].getAttribute("src")) brokenImgs++;
+        }
+        if (brokenImgs > 0) issues.push("破损图片：发现 " + brokenImgs + " 张图片加载失败");
+        var collapsed = 0;
+        var landmarks = document.querySelectorAll("header, main, h1, nav");
+        for (var k = 0; k < landmarks.length; k++) {
+          var el = landmarks[k];
+          var cs = getComputedStyle(el);
+          if (cs.display === "none" || cs.visibility === "hidden") continue;
+          var r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) collapsed++;
+        }
+        if (collapsed > 0) issues.push("布局塌陷：发现 " + collapsed + " 个核心区块尺寸为 0");
+      } catch (_) {}
+
+      var report = {
+        ok: issues.length === 0,
+        issues: issues,
+        ts: Date.now(),
+        src: window.__SWARM_SRC__ || "",
+      };
+      window.__dshVisualAudit = report;
+
+      try {
+        var old = document.querySelector("[data-dsh-audit-pill]");
+        if (old) old.remove();
+        var host = document.createElement("div");
+        host.setAttribute("data-dsh-audit-pill", "");
+        host.setAttribute("data-swarm-ignore", "");
+        host.style.cssText =
+          "position:fixed;top:12px;right:12px;z-index:2147483645;max-width:320px;font:500 12px/1.4 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI',sans-serif;" +
+          "color:" + (report.ok ? "#065f46" : "#991b1b") + ";background:" + (report.ok ? "rgba(236,253,245,0.88)" : "rgba(254,242,242,0.92)") + ";" +
+          "backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);" +
+          "border:1px solid " + (report.ok ? "rgba(16,185,129,0.42)" : "rgba(239,68,68,0.45)") + ";" +
+          "border-radius:14px;padding:7px 12px;box-shadow:0 8px 24px rgba(0,0,0,0.14);cursor:pointer;transition:opacity .35s ease;";
+        var head = document.createElement("div");
+        head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;";
+        head.textContent = report.ok
+          ? "✓ 视觉冒烟质检通过 · 0 异常"
+          : "⚠ 渲染质检发现 " + issues.length + " 项异常";
+        host.appendChild(head);
+        if (!report.ok) {
+          var list = document.createElement("ul");
+          list.style.cssText = "margin:6px 0 0;padding-left:16px;font-weight:400;font-size:11.5px;display:none;";
+          for (var n = 0; n < issues.length; n++) {
+            var li = document.createElement("li");
+            li.textContent = issues[n];
+            list.appendChild(li);
+          }
+          host.appendChild(list);
+          host.addEventListener("click", function () {
+            list.style.display = list.style.display === "none" ? "block" : "none";
+          });
+        } else {
+          host.addEventListener("click", function () { host.remove(); });
+          setTimeout(function () {
+            host.style.opacity = "0";
+            setTimeout(function () { try { host.remove(); } catch (_) {} }, 400);
+          }, 3600);
+        }
+        document.documentElement.appendChild(host);
+      } catch (_) {}
+    }
+
+    if (!window.__SWARM_SKIP__) {
+      var auditDone = false;
+      var checkComplete = setInterval(function () {
+        var inst = window.__swarmRebuild && window.__swarmRebuild.app;
+        if (!auditDone && (!inst || inst.complete)) {
+          auditDone = true;
+          clearInterval(checkComplete);
+          setTimeout(runVisualSmokeTest, 350);
+        }
+      }, 250);
+      setTimeout(function () {
+        if (!auditDone) {
+          auditDone = true;
+          clearInterval(checkComplete);
+          runVisualSmokeTest();
+        }
+      }, 4200);
+    }
+
     var lastVer = null;
     async function poll() {
       try {
@@ -568,8 +677,8 @@
     ultra: Object.freeze({ min: 16, max: 120, flock: 36, intro: 32 }),
   });
 
-  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass"]);
-  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi"]);
+  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass", "custom"]);
+  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "custom"]);
 
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
@@ -578,8 +687,8 @@
     cursorMin: 4,             // 游标数量下限（1..120）
     cursorMax: 32,            // 游标数量上限（cursorMin..120）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
-    cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
-    soundPack: "groove",      // "groove" | "upstream" | "lofi"
+    cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
+    soundPack: "groove",      // "groove" | "upstream" | "lofi" | "custom"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
     typingVol: 0.95,          // 打字与点击音效音量 (0..1)
     customMusicUrl: "",       // 自定义背景音乐 DataURL 或 URL
@@ -591,7 +700,96 @@
     musicOn: true,            // 128 BPM 律动背景音乐 (M)
     typingOn: true,           // 打字与点击交互音效 (K)
     recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
+    recordAutoScroll: true,   // 录屏时自动滚动直至整个页面重构完成 (默认开启)
+    realPixelRefraction: false, // 真实背景像素采样折射 (默认关闭，较吃性能)
+    audioReactive: false,     // 声驱涟漪：音频频谱实时驱动玻璃律动与波纹 (默认关闭，较吃性能)
+    customPackJson: "",       // 导入的标准 JSON/SVG 扩展皮肤/音效包内容
   });
+
+  const SAMPLE_PACK_JSON = JSON.stringify(
+    {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      format: "liquid-glass-cursors-pack/v1",
+      name: "冰晶棱镜示例包 (Crystal Prism Pack)",
+      cursor: {
+        hotspot: [5, 4],
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/><stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.72"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.92"/></linearGradient></defs><path d="M5 4 L21 10 L14 13 L11 21 Z" fill="url(#g)" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+      },
+      audio: {
+        bpm: 118,
+        musicUrl: "",
+        typingUrl: "",
+      },
+    },
+    null,
+    2
+  );
+
+  function sanitizeSvgMarkup(raw) {
+    if (typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    if (!/<svg[\s>]/i.test(trimmed)) return "";
+    // 严格遵循 W3C SVG 安全净化：剔除 script / foreignObject / 事件属性 / javascript: URI
+    let clean = trimmed
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript\s*:/gi, "");
+    if (!/xmlns\s*=/i.test(clean)) {
+      clean = clean.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    return clean;
+  }
+
+  function parseCustomPack(rawText, filename = "") {
+    if (typeof rawText !== "string" || !rawText.trim()) return null;
+    const text = rawText.trim();
+    // 1. 直接导入 W3C 标准 .svg 文件作为自定义游标皮肤
+    if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(filename)) {
+      const svg = sanitizeSvgMarkup(text);
+      if (!svg) return null;
+      const baseName = (filename || "自定义 SVG 光标").replace(/\.svg$/i, "");
+      return {
+        format: "liquid-glass-cursors-pack/v1",
+        name: baseName,
+        cursor: { svg, hotspot: [5, 4] },
+        audio: null,
+      };
+    }
+    // 2. 导入标准 JSON 皮肤/音效包
+    try {
+      const obj = JSON.parse(text);
+      if (!obj || typeof obj !== "object") return null;
+      let cursor = null;
+      if (obj.cursor && typeof obj.cursor === "object" && typeof obj.cursor.svg === "string") {
+        const svg = sanitizeSvgMarkup(obj.cursor.svg);
+        if (svg) {
+          const hs = Array.isArray(obj.cursor.hotspot) && obj.cursor.hotspot.length >= 2
+            ? [Number(obj.cursor.hotspot[0]) || 5, Number(obj.cursor.hotspot[1]) || 4]
+            : [5, 4];
+          cursor = { svg, hotspot: hs };
+        }
+      }
+      let audio = null;
+      if (obj.audio && typeof obj.audio === "object") {
+        const bpm = Number(obj.audio.bpm);
+        audio = {
+          bpm: Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? Math.round(bpm) : 120,
+          musicUrl: typeof obj.audio.musicUrl === "string" ? obj.audio.musicUrl.trim() : "",
+          typingUrl: typeof obj.audio.typingUrl === "string" ? obj.audio.typingUrl.trim() : "",
+        };
+      }
+      if (!cursor && !audio) return null;
+      return {
+        format: obj.format || "liquid-glass-cursors-pack/v1",
+        name: typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : "自定义扩展包",
+        cursor,
+        audio,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
 
   const PRESETS = Object.freeze({
     clear: {
@@ -656,6 +854,10 @@
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
+    const recordAutoScroll = typeof src.recordAutoScroll === "boolean" ? src.recordAutoScroll : DEFAULT_CONFIG.recordAutoScroll;
+    const realPixelRefraction = typeof src.realPixelRefraction === "boolean" ? src.realPixelRefraction : DEFAULT_CONFIG.realPixelRefraction;
+    const audioReactive = typeof src.audioReactive === "boolean" ? src.audioReactive : DEFAULT_CONFIG.audioReactive;
+    const customPackJson = typeof src.customPackJson === "string" ? src.customPackJson : "";
     return {
       preset,
       theme,
@@ -676,6 +878,10 @@
       musicOn,
       typingOn,
       recordShowHud,
+      recordAutoScroll,
+      realPixelRefraction,
+      audioReactive,
+      customPackJson,
     };
   }
 
@@ -1240,7 +1446,7 @@
     return c;
   }
 
-  function createCursorAtlas(dpr = 1, cursorStyle = "crystal") {
+  function createCursorAtlas(dpr = 1, cursorStyle = "crystal", customSvg = "") {
     const styleKey = CURSOR_STYLES.includes(cursorStyle) ? cursorStyle : "crystal";
     const scale = Math.max(1, Math.min(2, dpr || 1));
     const byTheme = {
@@ -1251,15 +1457,46 @@
     for (const theme of ["light", "dark"]) {
       for (const pressed of [0, 1]) {
         for (let i = 0; i < SHAPES.length; i++) {
-          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey);
+          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey === "custom" ? "crystal" : styleKey);
           byTheme[theme][pressed][i] = sprite;
           byName.set(`${SHAPES[i]}:${theme}:${pressed}`, sprite);
         }
       }
     }
+    // 若加载了标准 W3C SVG 自定义光标，异步光栅化后无缝替换 arrow/dup 精灵（零阻塞）
+    const cleanSvg = styleKey === "custom" ? sanitizeSvgMarkup(customSvg) : "";
+    if (cleanSvg && typeof Image !== "undefined") {
+      try {
+        const img = new Image();
+        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(cleanSvg);
+        img.onload = () => {
+          for (const theme of ["light", "dark"]) {
+            for (const pressed of [0, 1]) {
+              for (const idx of [0, 1]) {
+                const c = document.createElement("canvas");
+                c.width = Math.round(SPRITE_LOGICAL * scale);
+                c.height = Math.round(SPRITE_LOGICAL * scale);
+                const g = c.getContext("2d");
+                g.scale(scale, scale);
+                g.translate(SPRITE_PAD, SPRITE_PAD);
+                g.shadowColor = theme === "dark" ? "rgba(0,0,0,0.48)" : "rgba(15,23,42,0.22)";
+                g.shadowBlur = 4.5;
+                g.shadowOffsetY = 2;
+                if (pressed) g.filter = "brightness(1.12)";
+                g.drawImage(img, 0, 0, 28, 28);
+                byTheme[theme][pressed][idx] = c;
+                byName.set(`${SHAPES[idx]}:${theme}:${pressed}`, c);
+              }
+            }
+          }
+        };
+        img.src = url;
+      } catch (_) {}
+    }
     return {
       dpr: scale,
       cursorStyle: styleKey,
+      customSvg: cleanSvg,
       pad: SPRITE_PAD,
       size: SPRITE_LOGICAL,
       get(shape, theme, pressed) {
@@ -1279,7 +1516,10 @@
     SOUND_PACKS,
     PRESETS,
     SHAPES,
+    SAMPLE_PACK_JSON,
     sanitizeConfig,
+    parseCustomPack,
+    sanitizeSvgMarkup,
     createDefsMarkup,
     pickBoxFilterId,
     createCursorAtlas,
@@ -1355,6 +1595,10 @@
 
       this.out = null;
       this.comp = null;
+      this.analyser = null;
+      this._fftBuf = null;
+      this._lastEnergy = 0;
+      this._customBpm = 0;
       this.master = null;
       this.musicBus = null;
       this.sfxBus = null;
@@ -1379,9 +1623,16 @@
     }
 
     _packBpm(pack) {
+      if (this._customBpm >= 60 && this._customBpm <= 200) return this._customBpm;
       if (pack === "upstream") return 104;
       if (pack === "lofi") return 96;
       return 128;
+    }
+
+    setCustomBpm(bpm) {
+      const n = Number(bpm);
+      this._customBpm = Number.isFinite(n) && n >= 60 && n <= 200 ? Math.round(n) : 0;
+      this.bpm = this._packBpm(this.soundPack);
     }
 
     _musicTarget() {
@@ -1443,6 +1694,14 @@
       master.connect(comp);
       comp.connect(out);
       out.connect(ctx.destination);
+      try {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.72;
+        out.connect(analyser);
+        this.analyser = analyser;
+        this._fftBuf = new Uint8Array(analyser.frequencyBinCount);
+      } catch (_) {}
 
       const verb = ctx.createConvolver();
       const verbWet = ctx.createGain();
@@ -2348,6 +2607,31 @@
       this._tick(t, pan, 4800, 3, 0.36, 0.012);
       this._tick(t + 0.002, pan, 1200, 2, 0.2, 0.03);
     }
+
+    getEnergy() {
+      if (!this.analyser || !this._fftBuf || (!this.musicOn && !this.typingOn)) {
+        this._lastEnergy *= 0.85;
+        return { level: this._lastEnergy, bass: 0, beat: 0 };
+      }
+      try {
+        this.analyser.getByteFrequencyData(this._fftBuf);
+        const buf = this._fftBuf;
+        let bassSum = 0;
+        let totalSum = 0;
+        const bassN = Math.min(10, buf.length);
+        for (let i = 0; i < buf.length; i++) {
+          totalSum += buf[i];
+          if (i < bassN) bassSum += buf[i];
+        }
+        const bass = bassSum / (bassN * 255);
+        const level = totalSum / (buf.length * 255);
+        const beat = Math.max(0, (bass - this._lastEnergy * 1.15) * 3.2);
+        this._lastEnergy = this._lastEnergy * 0.65 + bass * 0.35;
+        return { level: clamp(level * 1.8, 0, 1), bass: clamp(bass * 1.5, 0, 1), beat: clamp(beat, 0, 1) };
+      } catch (_) {
+        return { level: 0, bass: 0, beat: 0 };
+      }
+    }
   }
 
   globalThis.LiquidGlassGroove = LiquidGlassGroove;
@@ -3033,8 +3317,9 @@
       tb.w += 2;
       tb.x = clamp(tb.x, box.x - 4, box.x + box.w);
       tb.y = clamp(tb.y, box.y - 4, box.y + box.h);
+      const metaFont = (cs.fontFamily || "").split(",")[0].replace(/["']/g, "").trim().slice(0, 22);
       textItem(
-        { ...box, layer: ctx.layer, key, op: ctx.op, clip: clipFor(r, ctx.clip, ctx.layer), parentBox: ctx.boxItem, blend: cs.mixBlendMode !== "normal" ? cs.mixBlendMode : ctx.blend || "" },
+        { ...box, layer: ctx.layer, key, op: ctx.op, clip: clipFor(r, ctx.clip, ctx.layer), parentBox: ctx.boxItem, blend: cs.mixBlendMode !== "normal" ? cs.mixBlendMode : ctx.blend || "", meta: { tag: el.localName, w: Math.round(tb.w), h: Math.round(tb.h), font: metaFont, fs: Math.round(parseFloat(cs.fontSize) || 14) } },
         root,
         tb,
         cs,
@@ -3153,6 +3438,13 @@
         clip: clipFor(r, ctx.clip, ctx.layer),
         parentBox: ctx.boxItem,
         sig: cssText,
+        meta: tag !== "pseudo" ? {
+          tag,
+          w: Math.round(b.w),
+          h: Math.round(b.h),
+          font: (cs.fontFamily || "").split(",")[0].replace(/["']/g, "").trim().slice(0, 22),
+          fs: Math.round(parseFloat(cs.fontSize) || 14),
+        } : null,
       });
     }
 
@@ -3256,7 +3548,7 @@
         return { el: m, sig: src.slice(0, 120) + src.length };
       };
       if (tag === "canvas" || tag === "iframe" || tag === "embed" || tag === "object") {
-        // 仅当页面确实存在可见大型 iframe 时，将全屏底层 canvas 视为透明穿透层；否则（如 1x1 隐藏统计 iframe）正常截取 WebGL 画面
+        // 仅当页面确实存在可见大型 iframe 时，将全屏底层 canvas 视为透明穿透层；否则正常截取 WebGL 画面
         const hasLargeIframe = () => {
           for (const f of document.querySelectorAll("iframe")) {
             const fr = f.getBoundingClientRect();
@@ -3264,17 +3556,52 @@
           }
           return false;
         };
-        if (tag === "canvas" && ctx && (ctx.layer === "under" || (r.width >= innerWidth * 0.72 && r.height >= innerHeight * 0.72 && hasLargeIframe()))) {
+        if (tag === "canvas") {
           const own = canvasPixels(el);
           if (own) return { el: own, sig: `canvas:${own.width}x${own.height}` };
-          if (hasLargeIframe()) {
+          const crop = cropShot(shot, r);
+          // 针对 Three.js / WebGL（preserveDrawingBuffer: false）实时镜像捕获 live 3D 画面，并以 cropShot 作为首帧托底
+          let stream = null;
+          if (typeof el.captureStream === "function" && el.width > 8 && el.height > 8) {
+            try {
+              stream = el.captureStream(24);
+              if (stream && stream.getVideoTracks().length) {
+                liveCanvasStreams.push(stream);
+              } else {
+                stream = null;
+              }
+            } catch (_) {
+              stream = null;
+            }
+          }
+          if (stream) {
+            const wrap = document.createElement("div");
+            wrap.className = "webgl-wrap";
+            wrap.setAttribute("style", "position:relative;width:100%;height:100%;overflow:hidden;display:block;");
+            if (crop) {
+              crop.setAttribute("style", "position:absolute;inset:0;width:100%;height:100%;display:block;");
+              wrap.appendChild(crop);
+            }
+            const v = document.createElement("video");
+            v.setAttribute("muted", "");
+            v.setAttribute("playsinline", "");
+            v.setAttribute("autoplay", "");
+            v.setAttribute("data-play", "");
+            v.setAttribute("style", "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;");
+            v._liveStream = stream;
+            wrap.appendChild(v);
+            return { el: wrap, sig: `webgl:${el.width}x${el.height}:${Math.round(r.left)},${Math.round(r.top)}` };
+          }
+          if (crop) return { el: crop, sig: `shot:${Math.round(r.left)},${Math.round(r.top)}:${crop.width}x${crop.height}` };
+          if (ctx && (ctx.layer === "under" || (r.width >= innerWidth * 0.72 && r.height >= innerHeight * 0.72 && hasLargeIframe()))) {
             const bg = document.createElement("div");
             bg.setAttribute("style", "background:transparent;");
             return { el: bg, sig: "canvas-under" };
           }
+        } else {
+          const crop = cropShot(shot, r);
+          if (crop) return { el: crop, sig: `shot:${Math.round(r.left)},${Math.round(r.top)}:${crop.width}x${crop.height}` };
         }
-        const crop = cropShot(shot, r);
-        if (crop) return { el: crop, sig: `shot:${Math.round(r.left)},${Math.round(r.top)}:${crop.width}x${crop.height}` };
       }
       if (tag === "video") {
         const url = videoUrl(el);
@@ -3361,6 +3688,13 @@
         clip: clipFor(r, ctx.clip, ctx.layer),
         parentBox: ctx.boxItem,
         sig: m.sig,
+        meta: {
+          tag: src.localName || el.localName,
+          w: Math.round(b.w),
+          h: Math.round(b.h),
+          font: "",
+          fs: 0,
+        },
       });
     }
 
@@ -3445,7 +3779,25 @@
       }
       const op = ctx.op * parseFloat(cs.opacity);
       if (!(op > 0.03)) return;
-      const r = el.getBoundingClientRect();
+      const rawR = el.getBoundingClientRect();
+      let stickyShiftY = ctx.stickyShiftY || 0;
+      const pos = cs.position;
+      if (pos === "sticky" && ctx.layer === "world") {
+        // 彻底修复 position:sticky（如 GitHub README 栏）被错误固定在视口顶部的 bug：
+        // sticky 元素始终归属 world 文档流；若抓拍时恰好处于吸顶状态，自动还原回其父容器顶部自然坐标
+        const topPx = parseFloat(cs.top);
+        if (!isNaN(topPx) && Math.abs(rawR.top - oy - topPx) < 3 && el.parentElement) {
+          const pr = el.parentElement.getBoundingClientRect();
+          const pcs = css(el.parentElement);
+          const natTop = pr.top + (parseFloat(pcs.paddingTop) || 0) + (parseFloat(pcs.borderTopWidth) || 0);
+          if (natTop < rawR.top - 2) {
+            stickyShiftY = natTop - rawR.top;
+          }
+        }
+      }
+      const r = stickyShiftY
+        ? { left: rawR.left, top: rawR.top + stickyShiftY, right: rawR.right, bottom: rawR.bottom + stickyShiftY, width: rawR.width, height: rawR.height }
+        : rawR;
       // "visually hidden" accessibility text: 1px boxes, clip:rect(0 0 0 0), clip-path:inset(50%)
       // (html/body overflow belongs to the viewport, so a 0px-tall body clips nothing)
       const clipsSelf = el !== html && el !== body && el !== env.scroller && cs.overflowX !== "visible" && cs.overflowY !== "visible";
@@ -3460,7 +3812,6 @@
       let clip = ctx.clip;
       let zTop = ctx.zTop;
       let posd = ctx.posd;
-      const pos = cs.position;
       const ownZ = cs.zIndex !== "auto" ? parseInt(cs.zIndex, 10) : null;
       const effZ = ownZ != null && !isNaN(ownZ) ? ownZ : zTop;
       // 跳过外部页面自带的悬浮自定义光标（避免重复抓拍成静态圆圈）
@@ -3470,13 +3821,6 @@
           layer = "under";
           clip = viewClip;
         } else if (layer !== "over") {
-          layer = "over";
-          clip = viewClip;
-        }
-      } else if (pos === "sticky" && layer === "world") {
-        // stuck (or sitting exactly where it would stick) at the top of its scroller
-        const top = parseFloat(cs.top);
-        if (!isNaN(top) && Math.abs(r.top - oy - top) < 2 && r.height < vh * 0.4) {
           layer = "over";
           clip = viewClip;
         }
@@ -3545,7 +3889,7 @@
         }
       }
       const blend = cs.mixBlendMode !== "normal" ? cs.mixBlendMode : ctx.blend;
-      const kctx = { op, layer: kidLayer, clip: kidClip, zTop, posd, boxItem, key: keyFn, blend };
+      const kctx = { op, layer: kidLayer, clip: kidClip, zTop, posd, boxItem, key: keyFn, blend, stickyShiftY };
 
       // Decide: one text leaf, or a mix of text runs and nested blocks.
       // Closed <details> and content-visibility:hidden still report real boxes for
@@ -4094,9 +4438,24 @@
 .hm-pills button:active{transform:scale(.96)}
 .hm-pills button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
 .hm-pills button.off{color:var(--lg-hud-muted);opacity:.6}
-.hm-sliders{gap:12px}
-.hm-slider-lbl{display:flex;align-items:center;gap:7px;flex:1 1 140px;font-size:11.5px;color:var(--lg-hud-muted)}
-.hm-slider-lbl input[type=range]{flex:1;accent-color:var(--lg-accent);height:4px;cursor:pointer}
+.hm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:999px;background:var(--lg-hud-btn);position:relative;z-index:1}
+.hm-tabs button{all:unset;cursor:pointer;text-align:center;padding:5px 10px;border-radius:999px;font:600 11.5px/1 var(--lg-font);color:var(--lg-hud-muted);transition:background .16s ease,color .16s ease}
+.hm-tabs button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim)}
+.hm-pane{display:flex;flex-direction:column;gap:9px;position:relative;z-index:1}
+.hm-pane[hidden]{display:none}
+.hm-sliders{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;align-items:start}
+.hm-slider-lbl{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;font-size:11.5px;color:var(--lg-hud-muted)}
+.hm-sl-head{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
+.hm-sl-head b{color:var(--lg-hud-fg);font-variant-numeric:tabular-nums;font-weight:600;min-width:28px;text-align:right}
+.hm-slider-lbl input[type=range]{width:100%;margin:0;accent-color:var(--lg-accent);height:4px;cursor:pointer}
+.hm-pack-note{font-size:11px;color:var(--lg-hud-muted);line-height:1.35;margin-top:-2px}
+.explain-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.explain-layer[hidden]{display:none}
+.ex-box{position:absolute;border-radius:10px;border:1.25px solid rgba(10,132,255,.68);background:rgba(10,132,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32);pointer-events:auto;transition:background .15s ease,border-color .15s ease}
+.ex-box:hover{background:rgba(10,132,255,.16);border-color:rgba(10,132,255,.95);z-index:2}
+.ex-tag{position:absolute;left:4px;top:4px;max-width:calc(100% - 8px);padding:3px 8px;border-radius:999px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);color:var(--lg-hud-fg);border:1px solid rgba(10,132,255,.38);box-shadow:0 3px 10px rgba(0,0,0,.16);font:600 10.5px/1.2 var(--lg-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-tag em{font-style:normal;color:var(--lg-accent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 2px}
+.ex-tag small{font-weight:500;color:var(--lg-hud-muted);margin-left:4px}
 @media (max-width:720px){
   .hud{bottom:max(12px,env(safe-area-inset-bottom,12px));gap:5px;padding:6px 8px 6px 11px;font-size:11.5px;max-width:calc(100vw - 16px)}
   .hud .bar,.hud .dots{display:none}
@@ -4267,6 +4626,7 @@
 <div class="intro"></div>
 <div class="selections"></div>
 <canvas class="fx-canvas"></canvas>
+<div class="explain-layer notranslate" translate="no" hidden></div>
 <div class="badges"></div>
 <div class="rulers" style="display:none">
   <div class="ruler ruler-top"><canvas></canvas></div>
@@ -4286,54 +4646,88 @@
 <svg class="lg-defs" aria-hidden="true"></svg>
 <div class="stage hud-stage">
 <div class="hud-menu notranslate" translate="no" hidden>
-  <div class="hm-row">
-    <span class="hm-lbl">重塑倍速</span>
-    <div class="hm-pills">
-      <button data-a="speed-set" data-v="0" class="on">1×</button>
-      <button data-a="speed-set" data-v="1">2×</button>
-      <button data-a="speed-set" data-v="2">3×</button>
+  <div class="hm-tabs">
+    <button data-a="tab" data-v="basic" class="on">常用控制</button>
+    <button data-a="tab" data-v="adv">高级功能</button>
+  </div>
+  <div class="hm-pane" data-pane="basic">
+    <div class="hm-row">
+      <span class="hm-lbl">重塑倍速</span>
+      <div class="hm-pills">
+        <button data-a="speed-set" data-v="0">0.2×</button>
+        <button data-a="speed-set" data-v="1" class="on">0.5×</button>
+        <button data-a="speed-set" data-v="2">1×</button>
+        <button data-a="speed-set" data-v="3">2×</button>
+        <button data-a="speed-set" data-v="4">3×</button>
+      </div>
+    </div>
+    <div class="hm-row">
+      <span class="hm-lbl">音频风格</span>
+      <div class="hm-pills">
+        <button data-a="pack" data-v="groove">动感律动</button>
+        <button data-a="pack" data-v="upstream">原版空灵</button>
+        <button data-a="pack" data-v="lofi">Lo-Fi 夜晚</button>
+      </div>
+    </div>
+    <div class="hm-row">
+      <span class="hm-lbl">声音开关</span>
+      <div class="hm-pills">
+        <button data-a="music" class="snd"></button>
+        <button data-a="typing" class="snd"></button>
+      </div>
+    </div>
+    <div class="hm-row hm-sliders">
+      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>音乐音量</span><b data-a="mvol-val">85%</b></span><input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
+      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>打字音量</span><b data-a="tvol-val">95%</b></span><input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
+    </div>
+    <div class="hm-row hm-sliders">
+      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最少游标</span><b data-a="cmin-val">4</b></span><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
+      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最多游标</span><b data-a="cmax-val">32</b></span><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
+    </div>
+    <div class="hm-row">
+      <span class="hm-lbl">光标外形</span>
+      <div class="hm-pills">
+        <button data-a="cstyle" data-v="crystal">无色水晶</button>
+        <button data-a="cstyle" data-v="classic-glass">经典黑玻</button>
+        <button data-a="cstyle" data-v="vision">Vision</button>
+        <button data-a="cstyle" data-v="sky-glass">天蓝玻璃</button>
+      </div>
+    </div>
+    <div class="hm-row">
+      <span class="hm-lbl">画面与录屏</span>
+      <div class="hm-pills">
+        <button data-a="ripples" class="on" title="点击与元素落位时显示圆形液态玻璃波纹">点击波纹</button>
+        <button data-a="skip-intro" title="跳过开场围绕网站图标旋转动画，直接建站">跳过开场</button>
+        <button data-a="rec-scroll" class="on" title="录屏时自动向下滚动直至整页重构完成并自动结束录制">录屏滚动</button>
+        <button data-a="rec-hud" class="rec-opt">成片无栏</button>
+        <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
+      </div>
     </div>
   </div>
-  <div class="hm-row">
-    <span class="hm-lbl">音频风格</span>
-    <div class="hm-pills">
-      <button data-a="pack" data-v="groove">动感律动</button>
-      <button data-a="pack" data-v="upstream">原版空灵</button>
-      <button data-a="pack" data-v="lofi">Lo-Fi 夜晚</button>
+  <div class="hm-pane" data-pane="adv" hidden>
+    <div class="hm-row">
+      <span class="hm-lbl">结构讲解</span>
+      <div class="hm-pills">
+        <button data-a="explain" title="显示每个区块的真实 HTML 标签名、像素尺寸与字体信息">结构讲解模式</button>
+      </div>
     </div>
-  </div>
-  <div class="hm-row">
-    <span class="hm-lbl">声音开关</span>
-    <div class="hm-pills">
-      <button data-a="music" class="snd"></button>
-      <button data-a="typing" class="snd"></button>
+    <div class="hm-row">
+      <span class="hm-lbl">高级光学/声效</span>
+      <div class="hm-pills">
+        <button data-a="real-refract" title="真实采样游标与选框背后的页面像素进行透镜折射（默认关闭，较吃性能）">真实像素折射</button>
+        <button data-a="audio-react" title="用实时音频频谱驱动玻璃选框呼吸震动与节拍涟漪（默认关闭，较吃性能）">声驱涟漪</button>
+      </div>
     </div>
-  </div>
-  <div class="hm-row hm-sliders">
-    <label class="hm-slider-lbl">音乐 <input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
-    <label class="hm-slider-lbl">打字 <input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
-  </div>
-  <div class="hm-row hm-sliders">
-    <label class="hm-slider-lbl">最少游标 <b data-a="cmin-val">4</b><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
-    <label class="hm-slider-lbl">最多游标 <b data-a="cmax-val">32</b><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
-  </div>
-  <div class="hm-row">
-    <span class="hm-lbl">光标外形</span>
-    <div class="hm-pills">
-      <button data-a="cstyle" data-v="crystal">无色水晶</button>
-      <button data-a="cstyle" data-v="classic-glass">经典黑玻</button>
-      <button data-a="cstyle" data-v="vision">Vision</button>
-      <button data-a="cstyle" data-v="sky-glass">天蓝玻璃</button>
+    <div class="hm-row">
+      <span class="hm-lbl">皮肤/音效包</span>
+      <div class="hm-pills">
+        <button data-a="import-pack" title="导入符合官方标准 JSON Schema 或 W3C SVG 标准的游标/音效包">导入 JSON/SVG</button>
+        <button data-a="sample-pack" title="下载标准 JSON 皮肤/音效包示例模板">示例模板</button>
+        <button data-a="clear-pack" title="清除已导入的自定义扩展包并恢复内置样式">恢复默认</button>
+      </div>
+      <input type="file" data-a="pack-file" accept=".json,.svg,application/json,image/svg+xml" hidden />
     </div>
-  </div>
-  <div class="hm-row">
-    <span class="hm-lbl">画面与控制</span>
-    <div class="hm-pills">
-      <button data-a="ripples" class="on" title="点击与元素落位时显示圆形液态玻璃波纹">点击波纹</button>
-      <button data-a="skip-intro" title="跳过开场围绕网站图标旋转动画，直接建站">跳过开场</button>
-      <button data-a="rec-hud" class="rec-opt">成片无栏</button>
-      <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
-    </div>
+    <div class="hm-pack-note" data-a="pack-status">支持 W3C 标准 SVG 光标或官方 JSON 皮肤/音效包</div>
   </div>
 </div>
 <div class="hud notranslate" translate="no">
@@ -4342,10 +4736,10 @@
   <div class="bar"><i></i></div>
   <button data-a="tour" title="重塑时自动向下滚动页面">滚动</button>
   <button data-a="rec" class="rec-btn" title="开始/停止录制高清视频 (R)"><i class="rdot"></i><span>录制</span></button>
-  <button data-a="freeplay" class="pri" hidden title="自由互动：跟随、点击爆发、拖拽框选、右键/双击切换漩涡">自由玩耍</button>
+  <button data-a="explain" hidden title="一键显示页面真实 HTML 标签、尺寸与字体结构">结构讲解</button>
   <button data-a="replay" hidden title="重新开始液态玻璃重塑">重播</button>
   <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
-  <button data-a="more" class="more-btn" title="展开音效、光标外形、倍速与录制设置">⋯</button>
+  <button data-a="more" class="more-btn" title="展开音效、光标外形、倍速与高级设置">⋯</button>
   <button data-a="close" class="x" title="退出 (Esc)">✕</button>
 </div>
 <button class="hud-unhide notranslate" translate="no" title="显示控制栏 (H)">显示控制栏</button>
@@ -4364,6 +4758,9 @@
       this.selections = $(".selections");
       this.fxCanvas = $(".fx-canvas");
       this.fxCtx = this.fxCanvas.getContext("2d");
+      this.explainLayer = $(".explain-layer");
+      this._refractBg = null;
+      this._lastAudioRippleAt = 0;
       this.badges = $(".badges");
       this.rulers = $(".rulers");
       this._rulerTop = $(".ruler-top");
@@ -4422,8 +4819,16 @@
       }
       if (LG) {
         const cs = cfg.cursorStyle || "crystal";
-        if (typeof LG.createCursorAtlas === "function" && (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs)) {
-          this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs);
+        let customSvg = "";
+        if (cs === "custom" && cfg.customPackJson && typeof LG.parseCustomPack === "function") {
+          const parsed = LG.parseCustomPack(cfg.customPackJson);
+          if (parsed && parsed.cursor && parsed.cursor.svg) customSvg = parsed.cursor.svg;
+        }
+        if (
+          typeof LG.createCursorAtlas === "function" &&
+          (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs || (cs === "custom" && this.cursorAtlas.customSvg !== customSvg))
+        ) {
+          this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs, customSvg);
         }
       }
       this._rulerDirtyKey = "";
@@ -4699,9 +5104,24 @@
           }
           if (m.localName === "video") {
             m.muted = true;
+            if (src.media._liveStream) m.srcObject = src.media._liveStream;
             const t = parseFloat(m.getAttribute("data-t"));
             if (t > 0) m.addEventListener("loadedmetadata", () => (m.currentTime = t), { once: true });
             if (m.hasAttribute("data-play")) m.play().catch(() => {});
+          }
+          if (m.classList && m.classList.contains("webgl-wrap")) {
+            const origC = src.media.querySelector("canvas");
+            const cloneC = m.querySelector("canvas");
+            if (origC && cloneC && origC.width > 0 && origC.height > 0) {
+              try { cloneC.getContext("2d").drawImage(origC, 0, 0); } catch (_) {}
+            }
+            const origV = src.media.querySelector("video");
+            const cloneV = m.querySelector("video");
+            if (origV && cloneV) {
+              cloneV.muted = true;
+              if (origV._liveStream) cloneV.srcObject = origV._liveStream;
+              cloneV.play().catch(() => {});
+            }
           }
           n._src = src;
           if (src.frame) {
@@ -4816,6 +5236,27 @@
         this._badgePool.push(node);
       }
       return node;
+    }
+
+    setRefractSource(img) {
+      if (!img) {
+        this._refractBg = null;
+        return;
+      }
+      try {
+        const iw = img.width || img.naturalWidth || 0;
+        const ih = img.height || img.naturalHeight || 0;
+        if (!iw || !ih) return;
+        const maxW = 640;
+        const scale = iw > maxW ? maxW / iw : 1;
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(iw * scale));
+        c.height = Math.max(1, Math.round(ih * scale));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        this._refractBg = c;
+      } catch (_) {
+        this._refractBg = null;
+      }
     }
 
     renderFxAndOverlays(E, dt) {
@@ -5015,16 +5456,60 @@
         }
       }
 
+      // 声驱涟漪：仅当用户主动开启 audioReactive（默认关闭）时采样音频频谱能量
+      const wantAudioReact = !!(this.glassConfig && this.glassConfig.audioReactive);
+      const audioEnergy = wantAudioReact && E.sfx && typeof E.sfx.getEnergy === "function" ? E.sfx.getEnergy() : null;
+      const audioBoost = audioEnergy ? audioEnergy.level : 0;
+      if (wantAudioReact && audioEnergy && audioEnergy.beat > 0.52) {
+        const nowMs = performance.now();
+        if (nowMs - (this._lastAudioRippleAt || 0) > 220) {
+          this._lastAudioRippleAt = nowMs;
+          const focus = E.cursors.find((c) => !c.leaving && c.task) || E.cursors[0];
+          if (focus) {
+            const rx = X(focus.x, focus.sticky);
+            const ry = Y(focus.y, focus.sticky);
+            this.emitRipple(rx, ry);
+          }
+        }
+      }
+
+      // 真实像素折射：仅当用户主动开启 realPixelRefraction（默认关闭）且持有预采样画布时启用
+      const wantRealRefract = !!(this.glassConfig && this.glassConfig.realPixelRefraction && this._refractBg && W > 0 && H > 0);
+      const refBg = wantRealRefract ? this._refractBg : null;
+      const refSx = refBg ? refBg.width / W : 0;
+      const refSy = refBg ? refBg.height / H : 0;
+
       // 4. 全量 fxCanvas 批处理绘制多层苹果液态水晶玻璃选框与珍珠角点（0 DOM 选框节点操作，兼具高通透玻璃质感与极速帧率）
       if (ctx && boxes.length) {
         ctx.save();
         for (let i = 0; i < boxes.length; i++) {
           const bx = boxes[i];
           const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3.5, 13);
-          const x = bx.x;
-          const y = bx.y;
-          const w = bx.w;
-          const h = bx.h;
+          const pulsePad = audioBoost > 0.04 ? audioBoost * 2.2 : 0;
+          const x = bx.x - pulsePad * 0.5;
+          const y = bx.y - pulsePad * 0.5;
+          const w = bx.w + pulsePad;
+          const h = bx.h + pulsePad;
+
+          // 可选真实像素透镜折射（仅对前 2 个主选框采样背景真实像素并做 1.08× 径向折射放大 + 边缘微色散）
+          if (refBg && i < 2 && w > 18 && h > 14) {
+            ctx.save();
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, rad);
+            else ctx.rect(x, y, w, h);
+            ctx.clip();
+            const mag = 1.08;
+            const sw = (w / mag) * refSx;
+            const sh = (h / mag) * refSy;
+            const sx0 = clamp((x + w * 0.5) * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
+            const sy0 = clamp((y + h * 0.5) * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
+            ctx.globalAlpha = 0.88;
+            ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), x, y, w, h);
+            ctx.globalCompositeOperation = "screen";
+            ctx.globalAlpha = 0.14;
+            ctx.drawImage(refBg, Math.max(0, sx0 - 1.5), sy0, Math.max(1, sw), Math.max(1, sh), x, y, w, h);
+            ctx.restore();
+          }
 
           // 对角半透液态玻璃主体填充
           const bodyGrad = ctx.createLinearGradient(x, y, x + w, y + h);
@@ -5192,6 +5677,32 @@
           }
           ctx.restore();
         }
+      }
+
+      // 可选游标背后真实像素微小玻璃透镜折射（最多 12 个活跃游标，确保高性能降档）
+      if (ctx && refBg && E.cursors.length) {
+        ctx.save();
+        let refDrawn = 0;
+        for (let i = 0; i < E.cursors.length && refDrawn < 12; i++) {
+          const c = E.cursors[i];
+          const cx = c.sticky ? c.x : c.x - vp.sx + vp.ox;
+          const cy = c.sticky ? c.y : c.y - vp.sy + vp.oy;
+          if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
+          const lr = 11;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx + 6, cy + 7, lr, 0, Math.PI * 2);
+          ctx.clip();
+          const sw = (lr * 2 / 1.18) * refSx;
+          const sh = (lr * 2 / 1.18) * refSy;
+          const sx0 = clamp((cx + 6) * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
+          const sy0 = clamp((cy + 7) * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
+          ctx.globalAlpha = 0.72;
+          ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), cx + 6 - lr, cy + 7 - lr, lr * 2, lr * 2);
+          ctx.restore();
+          refDrawn++;
+        }
+        ctx.restore();
       }
 
       // 7. Canvas2D + Rust WASM 视口裁切矩阵批量高速绘制全部纯无色水晶玻璃游标（500 游标 < 0.6ms）
@@ -6933,6 +7444,22 @@
       if (this.engine) this.engine.release();
     }
 
+    getEnergy() {
+      if (this._recMode && this._recEngine && typeof this._recEngine.getEnergy === "function") {
+        return this._recEngine.getEnergy();
+      }
+      if (this.engine && typeof this.engine.getEnergy === "function" && !this._offscreenActive) {
+        return this.engine.getEnergy();
+      }
+      // Offscreen 独立音频文档模式下，按当前风格 BPM 合成低延迟节拍包络驱动视觉涟漪
+      if (!this.musicOn && !this.typingOn) return { level: 0, bass: 0, beat: 0 };
+      const bpm = this.soundPack === "upstream" ? 104 : this.soundPack === "lofi" ? 96 : 128;
+      const phase = ((performance.now() / 1000) * (bpm / 60)) % 1;
+      const pulse = Math.pow(Math.max(0, 1 - phase * 3.2), 2);
+      const level = clamp((0.18 + pulse * 0.72) * (this.musicOn ? this.musicVol : this.typingVol * 0.6), 0, 1);
+      return { level, bass: level, beat: phase < 0.08 ? pulse : 0 };
+    }
+
     close(after = 0) {
       const fade = Math.max(0.05, after);
       this.exitRecordAudio(false, false);
@@ -6965,8 +7492,8 @@
       this.tour = false;
       this.tourV = 0;
       this.tourAcc = 0;
-      this.speeds = [1, 2, 3];
-      this.speedIx = 0;
+      this.speeds = [0.2, 0.5, 1, 2, 3];
+      this.speedIx = 1; // 默认 0.5× 舒展清晰建站速度
       this.complete = false;
       this.timing = {};
       this.hudHidden = false;
@@ -6974,7 +7501,123 @@
       this.recState = null;
       this.freePlay = false;
       this.menuOpen = false;
+      this.menuTab = "basic";
+      this.explainOn = false;
       this.recordShowHud = !!(window.__swarmGlassConfig && window.__swarmGlassConfig.recordShowHud);
+      this.recordAutoScroll = window.__swarmGlassConfig ? window.__swarmGlassConfig.recordAutoScroll !== false : true;
+    }
+
+    setMenuTab(tab) {
+      this.menuTab = tab === "adv" ? "adv" : "basic";
+      const hr = this.view && (this.view.hudRoot || this.view.root);
+      if (!hr) return;
+      hr.querySelectorAll('[data-a="tab"]').forEach((b) => b.classList.toggle("on", b.dataset.v === this.menuTab));
+      hr.querySelectorAll('[data-pane]').forEach((p) => {
+        p.hidden = p.dataset.pane !== this.menuTab;
+      });
+    }
+
+    toggleExplain(force) {
+      this.explainOn = typeof force === "boolean" ? force : !this.explainOn;
+      this.renderExplainOverlay();
+      this.renderMenuUI();
+    }
+
+    renderExplainOverlay() {
+      const layer = this.view && this.view.explainLayer;
+      if (!layer) return;
+      layer.hidden = !this.explainOn;
+      if (!this.explainOn || !this.model || !this.engine) {
+        layer.textContent = "";
+        return;
+      }
+      const vp = this.engine.vp;
+      const W = this.view.W;
+      const H = this.view.H;
+      const PRIORITY = { header: 10, nav: 9, h1: 10, h2: 8, h3: 7, main: 8, canvas: 10, video: 9, img: 7, button: 7, form: 7, section: 6, article: 6, footer: 8, p: 5, a: 4, div: 2 };
+      const cands = [];
+      for (const it of this.model.items) {
+        if (!it.vis || !it.meta || !it.meta.tag) continue;
+        const st = it.layer !== "world";
+        const x = st ? it.x : it.x - vp.sx + vp.ox;
+        const y = st ? it.y : it.y - vp.sy + vp.oy;
+        const w = it.w;
+        const h = it.h;
+        if (w < 28 || h < 16 || x + w < 10 || x > W - 10 || y + h < 10 || y > H - 76) continue;
+        if (w > W * 0.96 && h > H * 0.85) continue;
+        const tag = it.meta.tag;
+        const prio = (PRIORITY[tag] || 3) * 1000 + Math.min(800, Math.sqrt(w * h));
+        cands.push({ x, y, w, h, meta: it.meta, prio });
+      }
+      cands.sort((a, b) => b.prio - a.prio);
+      const picked = [];
+      for (const c of cands) {
+        if (picked.length >= 16) break;
+        const overlap = picked.some((p) => Math.abs(p.x - c.x) < 120 && Math.abs(p.y - c.y) < 30);
+        if (overlap) continue;
+        picked.push(c);
+      }
+      layer.textContent = "";
+      for (const p of picked) {
+        const box = document.createElement("div");
+        box.className = "ex-box";
+        box.style.left = `${Math.round(p.x)}px`;
+        box.style.top = `${Math.round(p.y)}px`;
+        box.style.width = `${Math.round(p.w)}px`;
+        box.style.height = `${Math.round(p.h)}px`;
+        const tagEl = document.createElement("span");
+        tagEl.className = "ex-tag";
+        const m = p.meta;
+        const fontPart = m.font && m.fs ? ` · ${m.fs}px ${m.font}` : "";
+        tagEl.innerHTML = `这是 <em>&lt;${m.tag}&gt;</em><small>${m.w}×${m.h}${fontPart}</small>`;
+        box.title = `HTML 标签: <${m.tag}>\n尺寸: ${m.w} × ${m.h} px${m.font ? `\n字体: ${m.fs}px ${m.font}` : ""}`;
+        box.appendChild(tagEl);
+        layer.appendChild(box);
+      }
+    }
+
+    applyCustomPackText(rawText, filename = "") {
+      if (!LG || typeof LG.parseCustomPack !== "function") return false;
+      const parsed = LG.parseCustomPack(rawText, filename);
+      const hr = this.view && (this.view.hudRoot || this.view.root);
+      const note = hr && hr.querySelector('[data-a="pack-status"]');
+      if (!parsed) {
+        if (note) note.textContent = "导入失败：请提供合法的 W3C SVG 或标准 JSON 扩展包。";
+        return false;
+      }
+      const next = Object.assign({}, window.__swarmGlassConfig || {}, {
+        customPackJson: rawText,
+        ...(parsed.cursor ? { cursorStyle: "custom" } : {}),
+        ...(parsed.audio && parsed.audio.musicUrl ? { customMusicUrl: parsed.audio.musicUrl } : {}),
+        ...(parsed.audio && parsed.audio.typingUrl ? { customTypingUrl: parsed.audio.typingUrl } : {}),
+      });
+      window.__swarmGlassConfig = next;
+      if (this.view) this.view.applyGlassConfig(next);
+      if (this.sfx && parsed.audio) {
+        if (this.sfx.engine && typeof this.sfx.engine.setCustomBpm === "function" && parsed.audio.bpm) {
+          this.sfx.engine.setCustomBpm(parsed.audio.bpm);
+        }
+        if (parsed.audio.musicUrl || parsed.audio.typingUrl) {
+          this.sfx.setCustomAudio({ customMusicUrl: parsed.audio.musicUrl || "", customTypingUrl: parsed.audio.typingUrl || "" });
+        }
+      }
+      this._persistAudio();
+      this.renderMenuUI();
+      if (note) note.textContent = `已导入扩展包：${parsed.name}`;
+      return true;
+    }
+
+    downloadSamplePack() {
+      const json = (LG && LG.SAMPLE_PACK_JSON) || "{}";
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "liquid-glass-pack-sample.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
     toggleMenu(force) {
@@ -7002,9 +7645,15 @@
         b.classList.toggle("on", b.dataset.v === cs);
       });
       const mv = hr.querySelector('[data-a="mvol"]');
-      if (mv) mv.value = String(Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100));
+      const mvVal = hr.querySelector('[data-a="mvol-val"]');
+      const mvPct = Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100);
+      if (mv) mv.value = String(mvPct);
+      if (mvVal) mvVal.textContent = `${mvPct}%`;
       const tv = hr.querySelector('[data-a="tvol"]');
-      if (tv) tv.value = String(Math.round(((this.sfx ? this.sfx.typingVol : 0.95) || 0) * 100));
+      const tvVal = hr.querySelector('[data-a="tvol-val"]');
+      const tvPct = Math.round(((this.sfx ? this.sfx.typingVol : 0.95) || 0) * 100);
+      if (tv) tv.value = String(tvPct);
+      if (tvVal) tvVal.textContent = `${tvPct}%`;
       const den = (this.engine && this.engine.density) || getDensity(cfg);
       const cminEl = hr.querySelector('[data-a="cmin"]');
       const cminVal = hr.querySelector('[data-a="cmin-val"]');
@@ -7018,10 +7667,17 @@
       if (ripBtn) ripBtn.classList.toggle("on", cfg.ripples !== false);
       const siBtn = hr.querySelector('[data-a="skip-intro"]');
       if (siBtn) siBtn.classList.toggle("on", !!cfg.skipIntro);
-      const fp = hr.querySelector('[data-a="freeplay"]');
-      if (fp) {
-        fp.classList.toggle("on", this.freePlay);
-        fp.textContent = this.freePlay ? "退出玩耍" : "自由玩耍";
+      const rsBtn = hr.querySelector('[data-a="rec-scroll"]');
+      if (rsBtn) rsBtn.classList.toggle("on", !!this.recordAutoScroll);
+      hr.querySelectorAll('[data-a="explain"]').forEach((b) => b.classList.toggle("on", !!this.explainOn));
+      const rrBtn = hr.querySelector('[data-a="real-refract"]');
+      if (rrBtn) rrBtn.classList.toggle("on", !!cfg.realPixelRefraction);
+      const arBtn = hr.querySelector('[data-a="audio-react"]');
+      if (arBtn) arBtn.classList.toggle("on", !!cfg.audioReactive);
+      const note = hr.querySelector('[data-a="pack-status"]');
+      if (note && cfg.customPackJson && LG && typeof LG.parseCustomPack === "function") {
+        const p = LG.parseCustomPack(cfg.customPackJson);
+        if (p) note.textContent = `当前扩展包：${p.name}`;
       }
     }
 
@@ -7123,9 +7779,27 @@
       const shotP = this.loadShot();
       this.view = new View(this.env);
       this.engine = new Engine(this.view);
+      this.engine.speed = this.speeds[this.speedIx];
       this.sfx = new Sound(this.view.glassConfig);
       this.sfx.init();
       this.engine.sfx = this.sfx;
+      // 预加载完整原页面截图供可选「真实像素折射」模式采样
+      const rawFullShot = window.__swarmFullShot || lastFullShot;
+      window.__swarmFullShot = null;
+      if (rawFullShot) {
+        lastFullShot = rawFullShot;
+        const fi = new Image();
+        fi.onload = () => { if (!this.dead && this.view) this.view.setRefractSource(fi); };
+        fi.src = rawFullShot;
+      }
+      // 响应扩展图标右键「重构页面并录屏」指令
+      const autoRec = window.__swarmAutoRecord || null;
+      window.__swarmAutoRecord = null;
+      if (autoRec) {
+        this.recordShowHud = !!autoRec.showHud;
+        this.recordAutoScroll = autoRec.autoScroll !== false;
+        if (this.recordAutoScroll) this.tour = true;
+      }
       this.engine.onStart = () => this.view.intro.classList.add("gone");
       this.engine.onComplete = () => this.onComplete();
       this.bind();
@@ -7158,6 +7832,7 @@
       if (shot) {
         const g = this.env.geom();
         shot.valid = Math.abs(g.sx - shot.sx) < 4 && Math.abs(g.sy - shot.sy) < 4;
+        if (shot.img && this.view && !this.view._refractBg) this.view.setRefractSource(shot.img);
       }
       let model;
       try {
@@ -7176,6 +7851,14 @@
       const wait = targetWait - (performance.now() - this.t0);
       if (wait > 0) await sleep(wait);
       if (this.dead) return;
+      if (autoRec && !this.recording) {
+        const tb = this.view.hud.querySelector('[data-a="tour"]');
+        if (tb && this.tour) {
+          tb.classList.add("on");
+          tb.textContent = "滚动中";
+        }
+        this.startRecording({ autoStopOnComplete: true }).catch(() => {});
+      }
       this.engine.start();
     }
 
@@ -7425,6 +8108,18 @@
       if (this.view.unhideBtn) {
         on(this.view.unhideBtn, "click", () => this.setHudHidden(false));
       }
+      on(this.view.hudStage, "change", (e) => {
+        const inp = e.target;
+        if (!inp || !inp.dataset || inp.dataset.a !== "pack-file") return;
+        const file = inp.files && inp.files[0];
+        inp.value = "";
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") this.applyCustomPackText(reader.result, file.name);
+        };
+        reader.readAsText(file);
+      });
       on(this.view.hudStage, "input", (e) => {
         const inp = e.target;
         if (!inp || !inp.dataset) return;
@@ -7434,6 +8129,8 @@
           if (this.sfx) {
             this.sfx.setVolumes(a === "mvol" ? val : this.sfx.musicVol, a === "tvol" ? val : this.sfx.typingVol);
           }
+          const lbl = this.view.hudStage.querySelector(a === "mvol" ? '[data-a="mvol-val"]' : '[data-a="tvol-val"]');
+          if (lbl) lbl.textContent = `${Math.round(val * 100)}%`;
           this._persistAudio();
         } else if (a === "cmin" || a === "cmax") {
           const base = window.__swarmGlassConfig || {};
@@ -7464,6 +8161,8 @@
         else if (a === "live") stop(true);
         else if (a === "replay") restart();
         else if (a === "more") this.toggleMenu();
+        else if (a === "tab") this.setMenuTab(b.dataset.v);
+        else if (a === "explain") this.toggleExplain();
         else if (a === "hide") {
           this.toggleMenu(false);
           this.setHudHidden(true);
@@ -7472,8 +8171,38 @@
           this.recordShowHud = !this.recordShowHud;
           this._persistAudio();
           this.renderRecBtn();
-        } else if (a === "freeplay") {
-          this.setFreePlay(!this.freePlay);
+        } else if (a === "rec-scroll") {
+          this.recordAutoScroll = !this.recordAutoScroll;
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "real-refract") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { realPixelRefraction: !base.realPixelRefraction });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "audio-react") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { audioReactive: !base.audioReactive });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "import-pack") {
+          const pf = this.view.hudStage.querySelector('[data-a="pack-file"]');
+          if (pf) pf.click();
+        } else if (a === "sample-pack") {
+          this.downloadSamplePack();
+        } else if (a === "clear-pack") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { customPackJson: "", cursorStyle: base.cursorStyle === "custom" ? "crystal" : base.cursorStyle });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+          const note = this.view.hudStage.querySelector('[data-a="pack-status"]');
+          if (note) note.textContent = "已恢复默认内置游标与音效。";
         } else if (a === "tour") {
           this.tour = !this.tour;
           b.classList.toggle("on", this.tour);
@@ -7537,6 +8266,10 @@
         musicVol: this.sfx ? this.sfx.musicVol : (typeof base.musicVol === "number" ? base.musicVol : 0.85),
         typingVol: this.sfx ? this.sfx.typingVol : (typeof base.typingVol === "number" ? base.typingVol : 0.95),
         recordShowHud: !!this.recordShowHud,
+        recordAutoScroll: !!this.recordAutoScroll,
+        realPixelRefraction: !!base.realPixelRefraction,
+        audioReactive: !!base.audioReactive,
+        customPackJson: base.customPackJson || "",
       });
       window.__swarmGlassConfig = cfg;
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
@@ -7574,11 +8307,20 @@
 
     toggleRecording() {
       if (this.recording) this.stopRecording();
-      else this.startRecording();
+      else this.startRecording({ autoStopOnComplete: !!this.recordAutoScroll && !this.complete });
     }
 
-    async startRecording() {
+    async startRecording({ autoStopOnComplete = false } = {}) {
       if (this.recording || this.dead) return;
+      if (this.recordAutoScroll && !this.complete && !this.tour) {
+        this.tour = true;
+        const tb = this.view && this.view.hud && this.view.hud.querySelector('[data-a="tour"]');
+        if (tb) {
+          tb.classList.add("on");
+          tb.textContent = "滚动中";
+        }
+        if (this.engine) this.engine.start();
+      }
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function" || typeof MediaRecorder === "undefined") {
         this._setStatus(["当前浏览器不支持标签页录制"]);
         return;
@@ -7665,6 +8407,7 @@
         mimeType: recorder.mimeType || mimeType || "video/webm",
         hidHostForRec,
         pipWin,
+        autoStopOnComplete: !!autoStopOnComplete,
         timer: null,
       };
       this.recording = true;
@@ -7867,12 +8610,18 @@
       const hr = v.hudRoot || v.root;
       hr.querySelector('[data-a="live"]').hidden = false;
       hr.querySelector('[data-a="replay"]').hidden = false;
-      const fp = hr.querySelector('[data-a="freeplay"]');
-      if (fp) fp.hidden = false;
+      const ex = hr.querySelector('.hud [data-a="explain"]');
+      if (ex) ex.hidden = false;
       const tb = hr.querySelector('[data-a="tour"]');
       if (tb) tb.hidden = true;
       this.tour = false;
       this.renderMenuUI();
+      if (this.explainOn) this.renderExplainOverlay();
+      if (this.recording && this.recState && this.recState.autoStopOnComplete) {
+        setTimeout(() => {
+          if (!this.dead && this.recording) this.stopRecording();
+        }, 900);
+      }
       if (window.__swarmBootMode) {
         const stay = (window.__swarmBootConfig && typeof window.__swarmBootConfig.autoExitMs === "number")
           ? window.__swarmBootConfig.autoExitMs : 450;
@@ -7884,6 +8633,10 @@
 
     destroy(reveal) {
       if (this.recording) this.stopRecording();
+      for (const st of liveCanvasStreams) {
+        try { st.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      }
+      liveCanvasStreams = [];
       unhidePage();
       if (this.sfx) {
         if (reveal) this.sfx.release();
@@ -7951,6 +8704,8 @@
 
   let app = null;
   let lastShot = null;
+  let lastFullShot = null;
+  let liveCanvasStreams = [];
 
   function start() {
     if (app) return;
@@ -8015,10 +8770,119 @@
 })();
 
 
-  // DeepSeek Harness 工作区监听：当 AI 写入或修改网页后，自动跳转到预览页或刷新并重播零按钮动画
+  // DeepSeek Harness 工作区监听 + AI 改完自动视觉冒烟质检 (Visual Smoke Test)
   (function installDshWatcher() {
     var prefix = window.__LG_DSH_PREFIX__;
     if (!prefix) return;
+    var jsErrors = [];
+    window.addEventListener("error", function (ev) {
+      if (ev && ev.message) jsErrors.push("JS 报错: " + String(ev.message).slice(0, 80));
+    });
+    window.addEventListener("unhandledrejection", function (ev) {
+      var msg = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise 异常";
+      jsErrors.push("异步异常: " + String(msg).slice(0, 80));
+    });
+
+    function runVisualSmokeTest() {
+      if (window.__SWARM_SKIP__) return;
+      var issues = [];
+      for (var i = 0; i < jsErrors.length && i < 4; i++) issues.push(jsErrors[i]);
+      try {
+        var textLen = ((document.body && document.body.innerText) || "").trim().length;
+        var mediaCount = document.querySelectorAll("img, svg, canvas, video").length;
+        if (textLen === 0 && mediaCount === 0) {
+          issues.push("页面白屏：未检测到可见文本或图像/画布元素");
+        }
+        var overflow = document.documentElement.scrollWidth - window.innerWidth;
+        if (overflow > 8) {
+          issues.push("水平溢出：页面宽度超出视口 " + Math.round(overflow) + "px");
+        }
+        var brokenImgs = 0;
+        var imgs = document.querySelectorAll("img");
+        for (var j = 0; j < imgs.length; j++) {
+          if (imgs[j].complete && imgs[j].naturalWidth === 0 && imgs[j].getAttribute("src")) brokenImgs++;
+        }
+        if (brokenImgs > 0) issues.push("破损图片：发现 " + brokenImgs + " 张图片加载失败");
+        var collapsed = 0;
+        var landmarks = document.querySelectorAll("header, main, h1, nav");
+        for (var k = 0; k < landmarks.length; k++) {
+          var el = landmarks[k];
+          var cs = getComputedStyle(el);
+          if (cs.display === "none" || cs.visibility === "hidden") continue;
+          var r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) collapsed++;
+        }
+        if (collapsed > 0) issues.push("布局塌陷：发现 " + collapsed + " 个核心区块尺寸为 0");
+      } catch (_) {}
+
+      var report = {
+        ok: issues.length === 0,
+        issues: issues,
+        ts: Date.now(),
+        src: window.__SWARM_SRC__ || "",
+      };
+      window.__dshVisualAudit = report;
+
+      try {
+        var old = document.querySelector("[data-dsh-audit-pill]");
+        if (old) old.remove();
+        var host = document.createElement("div");
+        host.setAttribute("data-dsh-audit-pill", "");
+        host.setAttribute("data-swarm-ignore", "");
+        host.style.cssText =
+          "position:fixed;top:12px;right:12px;z-index:2147483645;max-width:320px;font:500 12px/1.4 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI',sans-serif;" +
+          "color:" + (report.ok ? "#065f46" : "#991b1b") + ";background:" + (report.ok ? "rgba(236,253,245,0.88)" : "rgba(254,242,242,0.92)") + ";" +
+          "backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);" +
+          "border:1px solid " + (report.ok ? "rgba(16,185,129,0.42)" : "rgba(239,68,68,0.45)") + ";" +
+          "border-radius:14px;padding:7px 12px;box-shadow:0 8px 24px rgba(0,0,0,0.14);cursor:pointer;transition:opacity .35s ease;";
+        var head = document.createElement("div");
+        head.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;";
+        head.textContent = report.ok
+          ? "✓ 视觉冒烟质检通过 · 0 异常"
+          : "⚠ 渲染质检发现 " + issues.length + " 项异常";
+        host.appendChild(head);
+        if (!report.ok) {
+          var list = document.createElement("ul");
+          list.style.cssText = "margin:6px 0 0;padding-left:16px;font-weight:400;font-size:11.5px;display:none;";
+          for (var n = 0; n < issues.length; n++) {
+            var li = document.createElement("li");
+            li.textContent = issues[n];
+            list.appendChild(li);
+          }
+          host.appendChild(list);
+          host.addEventListener("click", function () {
+            list.style.display = list.style.display === "none" ? "block" : "none";
+          });
+        } else {
+          host.addEventListener("click", function () { host.remove(); });
+          setTimeout(function () {
+            host.style.opacity = "0";
+            setTimeout(function () { try { host.remove(); } catch (_) {} }, 400);
+          }, 3600);
+        }
+        document.documentElement.appendChild(host);
+      } catch (_) {}
+    }
+
+    if (!window.__SWARM_SKIP__) {
+      var auditDone = false;
+      var checkComplete = setInterval(function () {
+        var inst = window.__swarmRebuild && window.__swarmRebuild.app;
+        if (!auditDone && (!inst || inst.complete)) {
+          auditDone = true;
+          clearInterval(checkComplete);
+          setTimeout(runVisualSmokeTest, 350);
+        }
+      }, 250);
+      setTimeout(function () {
+        if (!auditDone) {
+          auditDone = true;
+          clearInterval(checkComplete);
+          runVisualSmokeTest();
+        }
+      }, 4200);
+    }
+
     var lastVer = null;
     async function poll() {
       try {

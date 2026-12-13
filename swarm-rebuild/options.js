@@ -31,6 +31,13 @@ const fileCustomTyping = $("#file-custom-typing");
 const clrCustomMusic = $("#clr-custom-music");
 const clrCustomTyping = $("#clr-custom-typing");
 const chkRecordHud = $("#opt-record-hud");
+const chkRecordScroll = $("#opt-record-scroll");
+const chkRealRefract = $("#opt-real-refract");
+const chkAudioReact = $("#opt-audio-react");
+const fileCustomPack = $("#file-custom-pack");
+const dlSamplePack = $("#dl-sample-pack");
+const clrCustomPack = $("#clr-custom-pack");
+const lblCustomPack = $("#lbl-custom-pack");
 let current = "off";
 
 const DEFAULT_GLASS = {
@@ -53,6 +60,10 @@ const DEFAULT_GLASS = {
   customMusicUrl: "",
   customTypingUrl: "",
   recordShowHud: false,
+  recordAutoScroll: true,
+  realPixelRefraction: false,
+  audioReactive: false,
+  customPackJson: "",
 };
 
 const hasChromeStorage = typeof chrome !== "undefined" && !!chrome.storage && !!chrome.storage.local;
@@ -228,6 +239,21 @@ async function renderGlass() {
     inpCustomTyping.value = u.startsWith("data:") ? "[已载入本地音效]" : u;
   }
   if (chkRecordHud) chkRecordHud.checked = !!cfg.recordShowHud;
+  if (chkRecordScroll) chkRecordScroll.checked = cfg.recordAutoScroll !== false;
+  if (chkRealRefract) chkRealRefract.checked = !!cfg.realPixelRefraction;
+  if (chkAudioReact) chkAudioReact.checked = !!cfg.audioReactive;
+  if (lblCustomPack) {
+    if (cfg.customPackJson) {
+      try {
+        const j = JSON.parse(cfg.customPackJson);
+        lblCustomPack.textContent = `已导入 JSON 扩展包：${(j && j.name) || "自定义包"}`;
+      } catch (_) {
+        lblCustomPack.textContent = "已导入 W3C SVG 自定义光标皮肤";
+      }
+    } else {
+      lblCustomPack.textContent = "支持官方 JSON 皮肤/音效包格式或标准 W3C SVG 光标文件";
+    }
+  }
 }
 
 async function saveGlass(patch) {
@@ -326,6 +352,72 @@ bindLocalAudioFile(fileCustomTyping, "customTypingUrl");
 if (clrCustomMusic) clrCustomMusic.addEventListener("click", () => saveGlass({ customMusicUrl: "" }));
 if (clrCustomTyping) clrCustomTyping.addEventListener("click", () => saveGlass({ customTypingUrl: "" }));
 if (chkRecordHud) chkRecordHud.addEventListener("change", () => saveGlass({ recordShowHud: chkRecordHud.checked }));
+if (chkRecordScroll) chkRecordScroll.addEventListener("change", () => saveGlass({ recordAutoScroll: chkRecordScroll.checked }));
+if (chkRealRefract) chkRealRefract.addEventListener("change", () => saveGlass({ realPixelRefraction: chkRealRefract.checked }));
+if (chkAudioReact) chkAudioReact.addEventListener("change", () => saveGlass({ audioReactive: chkAudioReact.checked }));
+if (fileCustomPack) {
+  fileCustomPack.addEventListener("change", () => {
+    const file = fileCustomPack.files && fileCustomPack.files[0];
+    fileCustomPack.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result.trim() : "";
+      if (!text) return;
+      if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(file.name)) {
+        saveGlass({ customPackJson: text, cursorStyle: "custom" });
+        say(`已导入 W3C SVG 光标皮肤：${file.name}`);
+        return;
+      }
+      try {
+        const obj = JSON.parse(text);
+        if (!obj || typeof obj !== "object" || (!obj.cursor && !obj.audio)) {
+          say("JSON 格式不符合规范：请包含 cursor 或 audio 字段。");
+          return;
+        }
+        const patch = { customPackJson: text };
+        if (obj.cursor && obj.cursor.svg) patch.cursorStyle = "custom";
+        if (obj.audio && obj.audio.musicUrl) patch.customMusicUrl = obj.audio.musicUrl;
+        if (obj.audio && obj.audio.typingUrl) patch.customTypingUrl = obj.audio.typingUrl;
+        saveGlass(patch);
+        say(`已导入扩展包：${obj.name || file.name}`);
+      } catch (_) {
+        say("导入失败：请提供合法的 JSON 或 W3C SVG 文件。");
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+if (dlSamplePack) {
+  dlSamplePack.addEventListener("click", () => {
+    const sample = JSON.stringify(
+      {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        format: "liquid-glass-cursors-pack/v1",
+        name: "冰晶棱镜示例包 (Crystal Prism Pack)",
+        cursor: {
+          hotspot: [5, 4],
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/><stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.72"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.92"/></linearGradient></defs><path d="M5 4 L21 10 L14 13 L11 21 Z" fill="url(#g)" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+        },
+        audio: { bpm: 118, musicUrl: "", typingUrl: "" },
+      },
+      null,
+      2
+    );
+    const blob = new Blob([sample], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "liquid-glass-pack-sample.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  });
+}
+if (clrCustomPack) {
+  clrCustomPack.addEventListener("click", () => saveGlass({ customPackJson: "", cursorStyle: "crystal" }));
+}
 
 renderGlass();
 if (hasChromeStorage && chrome.permissions) {

@@ -16,8 +16,8 @@
     ultra: Object.freeze({ min: 16, max: 120, flock: 36, intro: 32 }),
   });
 
-  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass"]);
-  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi"]);
+  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass", "custom"]);
+  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "custom"]);
 
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
@@ -26,8 +26,8 @@
     cursorMin: 4,             // 游标数量下限（1..120）
     cursorMax: 32,            // 游标数量上限（cursorMin..120）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
-    cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
-    soundPack: "groove",      // "groove" | "upstream" | "lofi"
+    cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
+    soundPack: "groove",      // "groove" | "upstream" | "lofi" | "custom"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
     typingVol: 0.95,          // 打字与点击音效音量 (0..1)
     customMusicUrl: "",       // 自定义背景音乐 DataURL 或 URL
@@ -39,7 +39,96 @@
     musicOn: true,            // 128 BPM 律动背景音乐 (M)
     typingOn: true,           // 打字与点击交互音效 (K)
     recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
+    recordAutoScroll: true,   // 录屏时自动滚动直至整个页面重构完成 (默认开启)
+    realPixelRefraction: false, // 真实背景像素采样折射 (默认关闭，较吃性能)
+    audioReactive: false,     // 声驱涟漪：音频频谱实时驱动玻璃律动与波纹 (默认关闭，较吃性能)
+    customPackJson: "",       // 导入的标准 JSON/SVG 扩展皮肤/音效包内容
   });
+
+  const SAMPLE_PACK_JSON = JSON.stringify(
+    {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      format: "liquid-glass-cursors-pack/v1",
+      name: "冰晶棱镜示例包 (Crystal Prism Pack)",
+      cursor: {
+        hotspot: [5, 4],
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/><stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.72"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.92"/></linearGradient></defs><path d="M5 4 L21 10 L14 13 L11 21 Z" fill="url(#g)" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+      },
+      audio: {
+        bpm: 118,
+        musicUrl: "",
+        typingUrl: "",
+      },
+    },
+    null,
+    2
+  );
+
+  function sanitizeSvgMarkup(raw) {
+    if (typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    if (!/<svg[\s>]/i.test(trimmed)) return "";
+    // 严格遵循 W3C SVG 安全净化：剔除 script / foreignObject / 事件属性 / javascript: URI
+    let clean = trimmed
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript\s*:/gi, "");
+    if (!/xmlns\s*=/i.test(clean)) {
+      clean = clean.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    return clean;
+  }
+
+  function parseCustomPack(rawText, filename = "") {
+    if (typeof rawText !== "string" || !rawText.trim()) return null;
+    const text = rawText.trim();
+    // 1. 直接导入 W3C 标准 .svg 文件作为自定义游标皮肤
+    if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(filename)) {
+      const svg = sanitizeSvgMarkup(text);
+      if (!svg) return null;
+      const baseName = (filename || "自定义 SVG 光标").replace(/\.svg$/i, "");
+      return {
+        format: "liquid-glass-cursors-pack/v1",
+        name: baseName,
+        cursor: { svg, hotspot: [5, 4] },
+        audio: null,
+      };
+    }
+    // 2. 导入标准 JSON 皮肤/音效包
+    try {
+      const obj = JSON.parse(text);
+      if (!obj || typeof obj !== "object") return null;
+      let cursor = null;
+      if (obj.cursor && typeof obj.cursor === "object" && typeof obj.cursor.svg === "string") {
+        const svg = sanitizeSvgMarkup(obj.cursor.svg);
+        if (svg) {
+          const hs = Array.isArray(obj.cursor.hotspot) && obj.cursor.hotspot.length >= 2
+            ? [Number(obj.cursor.hotspot[0]) || 5, Number(obj.cursor.hotspot[1]) || 4]
+            : [5, 4];
+          cursor = { svg, hotspot: hs };
+        }
+      }
+      let audio = null;
+      if (obj.audio && typeof obj.audio === "object") {
+        const bpm = Number(obj.audio.bpm);
+        audio = {
+          bpm: Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? Math.round(bpm) : 120,
+          musicUrl: typeof obj.audio.musicUrl === "string" ? obj.audio.musicUrl.trim() : "",
+          typingUrl: typeof obj.audio.typingUrl === "string" ? obj.audio.typingUrl.trim() : "",
+        };
+      }
+      if (!cursor && !audio) return null;
+      return {
+        format: obj.format || "liquid-glass-cursors-pack/v1",
+        name: typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : "自定义扩展包",
+        cursor,
+        audio,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
 
   const PRESETS = Object.freeze({
     clear: {
@@ -104,6 +193,10 @@
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
+    const recordAutoScroll = typeof src.recordAutoScroll === "boolean" ? src.recordAutoScroll : DEFAULT_CONFIG.recordAutoScroll;
+    const realPixelRefraction = typeof src.realPixelRefraction === "boolean" ? src.realPixelRefraction : DEFAULT_CONFIG.realPixelRefraction;
+    const audioReactive = typeof src.audioReactive === "boolean" ? src.audioReactive : DEFAULT_CONFIG.audioReactive;
+    const customPackJson = typeof src.customPackJson === "string" ? src.customPackJson : "";
     return {
       preset,
       theme,
@@ -124,6 +217,10 @@
       musicOn,
       typingOn,
       recordShowHud,
+      recordAutoScroll,
+      realPixelRefraction,
+      audioReactive,
+      customPackJson,
     };
   }
 
@@ -688,7 +785,7 @@
     return c;
   }
 
-  function createCursorAtlas(dpr = 1, cursorStyle = "crystal") {
+  function createCursorAtlas(dpr = 1, cursorStyle = "crystal", customSvg = "") {
     const styleKey = CURSOR_STYLES.includes(cursorStyle) ? cursorStyle : "crystal";
     const scale = Math.max(1, Math.min(2, dpr || 1));
     const byTheme = {
@@ -699,15 +796,46 @@
     for (const theme of ["light", "dark"]) {
       for (const pressed of [0, 1]) {
         for (let i = 0; i < SHAPES.length; i++) {
-          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey);
+          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey === "custom" ? "crystal" : styleKey);
           byTheme[theme][pressed][i] = sprite;
           byName.set(`${SHAPES[i]}:${theme}:${pressed}`, sprite);
         }
       }
     }
+    // 若加载了标准 W3C SVG 自定义光标，异步光栅化后无缝替换 arrow/dup 精灵（零阻塞）
+    const cleanSvg = styleKey === "custom" ? sanitizeSvgMarkup(customSvg) : "";
+    if (cleanSvg && typeof Image !== "undefined") {
+      try {
+        const img = new Image();
+        const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(cleanSvg);
+        img.onload = () => {
+          for (const theme of ["light", "dark"]) {
+            for (const pressed of [0, 1]) {
+              for (const idx of [0, 1]) {
+                const c = document.createElement("canvas");
+                c.width = Math.round(SPRITE_LOGICAL * scale);
+                c.height = Math.round(SPRITE_LOGICAL * scale);
+                const g = c.getContext("2d");
+                g.scale(scale, scale);
+                g.translate(SPRITE_PAD, SPRITE_PAD);
+                g.shadowColor = theme === "dark" ? "rgba(0,0,0,0.48)" : "rgba(15,23,42,0.22)";
+                g.shadowBlur = 4.5;
+                g.shadowOffsetY = 2;
+                if (pressed) g.filter = "brightness(1.12)";
+                g.drawImage(img, 0, 0, 28, 28);
+                byTheme[theme][pressed][idx] = c;
+                byName.set(`${SHAPES[idx]}:${theme}:${pressed}`, c);
+              }
+            }
+          }
+        };
+        img.src = url;
+      } catch (_) {}
+    }
     return {
       dpr: scale,
       cursorStyle: styleKey,
+      customSvg: cleanSvg,
       pad: SPRITE_PAD,
       size: SPRITE_LOGICAL,
       get(shape, theme, pressed) {
@@ -727,7 +855,10 @@
     SOUND_PACKS,
     PRESETS,
     SHAPES,
+    SAMPLE_PACK_JSON,
     sanitizeConfig,
+    parseCustomPack,
+    sanitizeSvgMarkup,
     createDefsMarkup,
     pickBoxFilterId,
     createCursorAtlas,

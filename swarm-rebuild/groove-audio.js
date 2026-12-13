@@ -65,6 +65,10 @@
 
       this.out = null;
       this.comp = null;
+      this.analyser = null;
+      this._fftBuf = null;
+      this._lastEnergy = 0;
+      this._customBpm = 0;
       this.master = null;
       this.musicBus = null;
       this.sfxBus = null;
@@ -89,9 +93,16 @@
     }
 
     _packBpm(pack) {
+      if (this._customBpm >= 60 && this._customBpm <= 200) return this._customBpm;
       if (pack === "upstream") return 104;
       if (pack === "lofi") return 96;
       return 128;
+    }
+
+    setCustomBpm(bpm) {
+      const n = Number(bpm);
+      this._customBpm = Number.isFinite(n) && n >= 60 && n <= 200 ? Math.round(n) : 0;
+      this.bpm = this._packBpm(this.soundPack);
     }
 
     _musicTarget() {
@@ -153,6 +164,14 @@
       master.connect(comp);
       comp.connect(out);
       out.connect(ctx.destination);
+      try {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.72;
+        out.connect(analyser);
+        this.analyser = analyser;
+        this._fftBuf = new Uint8Array(analyser.frequencyBinCount);
+      } catch (_) {}
 
       const verb = ctx.createConvolver();
       const verbWet = ctx.createGain();
@@ -1057,6 +1076,31 @@
       const pan = this._pan(x, vw);
       this._tick(t, pan, 4800, 3, 0.36, 0.012);
       this._tick(t + 0.002, pan, 1200, 2, 0.2, 0.03);
+    }
+
+    getEnergy() {
+      if (!this.analyser || !this._fftBuf || (!this.musicOn && !this.typingOn)) {
+        this._lastEnergy *= 0.85;
+        return { level: this._lastEnergy, bass: 0, beat: 0 };
+      }
+      try {
+        this.analyser.getByteFrequencyData(this._fftBuf);
+        const buf = this._fftBuf;
+        let bassSum = 0;
+        let totalSum = 0;
+        const bassN = Math.min(10, buf.length);
+        for (let i = 0; i < buf.length; i++) {
+          totalSum += buf[i];
+          if (i < bassN) bassSum += buf[i];
+        }
+        const bass = bassSum / (bassN * 255);
+        const level = totalSum / (buf.length * 255);
+        const beat = Math.max(0, (bass - this._lastEnergy * 1.15) * 3.2);
+        this._lastEnergy = this._lastEnergy * 0.65 + bass * 0.35;
+        return { level: clamp(level * 1.8, 0, 1), bass: clamp(bass * 1.5, 0, 1), beat: clamp(beat, 0, 1) };
+      } catch (_) {
+        return { level: 0, bass: 0, beat: 0 };
+      }
     }
   }
 

@@ -19,7 +19,7 @@
     "128": "icons/icon128.png"
   },
   "background": { "service_worker": "background.js" },
-  "permissions": ["activeTab", "scripting", "storage", "offscreen"],
+  "permissions": ["activeTab", "scripting", "storage", "offscreen", "contextMenus"],
   "optional_host_permissions": ["<all_urls>"],
   "options_ui": { "page": "options.html", "open_in_tab": false },
   "content_security_policy": {

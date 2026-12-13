@@ -36,13 +36,13 @@ const chains = new Map(); // tabId -> { p, auto } for the latest trigger
 // auto: started by autoplay.js, not by the user. It targets exactly the document that asked (so a
 // navigation mid-start can't land it on the next page), never toggles a running swarm off, and
 // fails silently.
-function rebuild(tab, { auto = false, documentId } = {}) {
+function rebuild(tab, { auto = false, documentId, autoRecord = false } = {}) {
   if (!tab || tab.id == null) return Promise.resolve();
   const last = chains.get(tab.id);
   // the user pressing during an automatic start means "stop it", never "start another"
-  const stopOnly = !auto && !!last && last.auto;
+  const stopOnly = !auto && !autoRecord && !!last && last.auto;
   const entry = { auto };
-  entry.p = (last ? last.p : Promise.resolve()).then(() => run(tab, { auto, documentId, stopOnly })).catch(() => {});
+  entry.p = (last ? last.p : Promise.resolve()).then(() => run(tab, { auto, documentId, stopOnly, autoRecord })).catch(() => {});
   chains.set(tab.id, entry);
   entry.p.then(() => chains.get(tab.id) === entry && chains.delete(tab.id));
   return entry.p;
@@ -57,57 +57,12 @@ async function isShowing(tab) {
   }
 }
 
-async function run(tab, { auto, documentId, stopOnly }) {
+async function run(tab, { auto, documentId, stopOnly, autoRecord = false }) {
   const target = documentId ? { tabId: tab.id, documentIds: [documentId] } : { tabId: tab.id };
   let hidden = false;
   try {
     // 第一时间预热 Offscreen 音频文档，确保开场瞬间出声
     await ensureOffscreenAudio();
-    const [probe] = await chrome.scripting.executeScript({
-      target,
-      func: () => {
-        const running = !!(window.__swarmRebuild && window.__swarmRebuild.app);
-        let media = false;
-        if (!running) {
-          for (const el of document.querySelectorAll("canvas, video, iframe, embed, object")) {
-            const r = el.getBoundingClientRect();
-            if (r.width > 8 && r.height > 8 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) {
-              media = true;
-              break;
-            }
-          }
-        }
-        return { running, media };
-      },
-    });
-    const { running, media } = probe.result || {};
-    if ((auto && running) || (stopOnly && !running)) return;
-    // Without a click, Chrome only allows the screenshot with <all_urls> (every-site mode).
-    const mayShoot = !auto || (await chrome.permissions.contains({ origins: ["<all_urls>"] }));
-    if (!running && media && mayShoot && (await isShowing(tab))) {
-      try {
-        await chrome.scripting.insertCSS({ target, css: MEDIA_ONLY_CSS });
-        hidden = true;
-        await sleep(90);
-        if (!(await isShowing(tab))) throw new Error("tab no longer on screen");
-        const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-        if (!(await isShowing(tab))) throw new Error("tab left the screen during capture");
-        await chrome.scripting.executeScript({
-          target,
-          func: (s) => {
-            window.__swarmShot = s;
-            window.__swarmHidden = true;
-          },
-          args: [shot],
-        });
-      } catch (_) {
-        // no screenshot: those regions fall back to placeholders
-        if (hidden) {
-          await chrome.scripting.removeCSS({ target, css: MEDIA_ONLY_CSS }).catch(() => {});
-          hidden = false;
-        }
-      }
-    }
     const { glassConfig = null } = await chrome.storage.local.get("glassConfig");
     const mergedCfg = {
       preset: "clear",
@@ -129,14 +84,81 @@ async function run(tab, { auto, documentId, stopOnly }) {
       customMusicUrl: "",
       customTypingUrl: "",
       recordShowHud: false,
+      recordAutoScroll: true,
+      realPixelRefraction: false,
+      audioReactive: false,
+      customPackJson: "",
       ...(glassConfig || {}),
     };
+    const [probe] = await chrome.scripting.executeScript({
+      target,
+      func: () => {
+        const running = !!(window.__swarmRebuild && window.__swarmRebuild.app);
+        let media = false;
+        if (!running) {
+          for (const el of document.querySelectorAll("canvas, video, iframe, embed, object")) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 8 && r.height > 8 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) {
+              media = true;
+              break;
+            }
+          }
+        }
+        return { running, media };
+      },
+    });
+    const { running, media } = probe.result || {};
+    if ((auto && running) || (stopOnly && !running)) return;
+    // Without a click, Chrome only allows the screenshot with <all_urls> (every-site mode).
+    const mayShoot = !auto || (await chrome.permissions.contains({ origins: ["<all_urls>"] }));
+    const wantRefractShot = !!mergedCfg.realPixelRefraction;
+    if (!running && (media || wantRefractShot) && mayShoot && (await isShowing(tab))) {
+      try {
+        if (wantRefractShot) {
+          // 真实像素折射需要完整页面原像素截图
+          const fullShot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+          if (await isShowing(tab)) {
+            await chrome.scripting.executeScript({
+              target,
+              func: (s) => { window.__swarmFullShot = s; },
+              args: [fullShot],
+            });
+          }
+        }
+        if (media) {
+          await chrome.scripting.insertCSS({ target, css: MEDIA_ONLY_CSS });
+          hidden = true;
+          await sleep(90);
+          if (!(await isShowing(tab))) throw new Error("tab no longer on screen");
+          const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+          if (!(await isShowing(tab))) throw new Error("tab left the screen during capture");
+          await chrome.scripting.executeScript({
+            target,
+            func: (s) => {
+              window.__swarmShot = s;
+              window.__swarmHidden = true;
+            },
+            args: [shot],
+          });
+        }
+      } catch (_) {
+        // no screenshot: those regions fall back to placeholders
+        if (hidden) {
+          await chrome.scripting.removeCSS({ target, css: MEDIA_ONLY_CSS }).catch(() => {});
+          hidden = false;
+        }
+      }
+    }
     await chrome.scripting.executeScript({
       target,
-      func: (cfg) => {
+      func: (cfg, ar) => {
         window.__swarmGlassConfig = cfg;
+        window.__swarmAutoRecord = ar;
       },
-      args: [mergedCfg],
+      args: [
+        mergedCfg,
+        autoRecord ? { autoScroll: mergedCfg.recordAutoScroll !== false, showHud: !!mergedCfg.recordShowHud } : null,
+      ],
     });
     await chrome.scripting.executeScript({ target, files: ["wasm-bridge.js", "liquid-glass.js", "groove-audio.js", "swarm.js"] });
     if (hidden) {
@@ -168,6 +190,27 @@ async function run(tab, { auto, documentId, stopOnly }) {
 }
 
 chrome.action.onClicked.addListener((tab) => rebuild(tab));
+
+function registerContextMenus() {
+  if (!chrome.contextMenus) return;
+  try {
+    chrome.contextMenus.removeAll(() => {
+      chrome.contextMenus.create({
+        id: "swarm-rebuild-record",
+        title: "重构页面并录屏",
+        contexts: ["action"],
+      });
+    });
+  } catch (_) {}
+}
+
+if (chrome.contextMenus && chrome.contextMenus.onClicked) {
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info && info.menuItemId === "swarm-rebuild-record" && tab) {
+      rebuild(tab, { autoRecord: true });
+    }
+  });
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "swarm:ensure-audio") {
@@ -228,5 +271,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 chrome.permissions.onAdded.addListener(() => syncAutoplay());
 chrome.permissions.onRemoved.addListener(() => syncAutoplay());
-chrome.runtime.onInstalled.addListener(() => syncAutoplay());
-chrome.runtime.onStartup.addListener(() => syncAutoplay());
+chrome.runtime.onInstalled.addListener(() => {
+  syncAutoplay();
+  registerContextMenus();
+});
+chrome.runtime.onStartup.addListener(() => {
+  syncAutoplay();
+  registerContextMenus();
+});
+registerContextMenus();
