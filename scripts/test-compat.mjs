@@ -239,9 +239,19 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
             const menuOpen = !a.view.hudMenu.hidden;
             const packBtn = hr.querySelector('[data-a="pack"][data-v="upstream"]');
             const csBtn = hr.querySelector('[data-a="cstyle"][data-v="sky-glass"]');
+            const cminEl = hr.querySelector('[data-a="cmin"]');
+            const cmaxEl = hr.querySelector('[data-a="cmax"]');
             if (packBtn) packBtn.click();
             if (csBtn) csBtn.click();
-            menuWorks = menuOpen && a.sfx?.soundPack === "upstream" && a.view?.cursorAtlas?.cursorStyle === "sky-glass";
+            if (cminEl && cmaxEl) {
+              cminEl.value = "15"; cminEl.dispatchEvent(new Event("input", { bubbles: true }));
+              cmaxEl.value = "35"; cmaxEl.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            menuWorks = menuOpen && a.sfx?.soundPack === "upstream" && a.view?.cursorAtlas?.cursorStyle === "sky-glass" && a.engine?.density?.min === 15 && a.engine?.density?.max === 35;
+            if (cminEl && cmaxEl) {
+              cminEl.value = "10"; cminEl.dispatchEvent(new Event("input", { bubbles: true }));
+              cmaxEl.value = "48"; cmaxEl.dispatchEvent(new Event("input", { bubbles: true }));
+            }
             bMore.click();
           }
           return {

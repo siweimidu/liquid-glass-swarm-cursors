@@ -23,6 +23,8 @@
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
     swarmDensity: "standard", // "standard" (48) | "dense" (120) | "mega" (240) | "ultra" (500)
+    cursorMin: 10,            // 游标数量下限（1..500）
+    cursorMax: 48,            // 游标数量上限（cursorMin..500）
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
     soundPack: "groove",      // "groove" | "upstream" | "lofi"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
@@ -77,6 +79,11 @@
     const preset = src.preset in PRESETS ? src.preset : DEFAULT_CONFIG.preset;
     const theme = src.theme === "light" || src.theme === "dark" || src.theme === "auto" ? src.theme : DEFAULT_CONFIG.theme;
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
+    const baseProf = DENSITY_PROFILES[swarmDensity];
+    const rawMin = typeof src.cursorMin === "number" && !Number.isNaN(src.cursorMin) ? Math.round(src.cursorMin) : baseProf.min;
+    const cursorMin = Math.max(1, Math.min(500, rawMin));
+    const rawMax = typeof src.cursorMax === "number" && !Number.isNaN(src.cursorMax) ? Math.round(src.cursorMax) : baseProf.max;
+    const cursorMax = Math.max(cursorMin, Math.min(500, rawMax));
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
     const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
     const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
@@ -99,6 +106,8 @@
       preset,
       theme,
       swarmDensity,
+      cursorMin,
+      cursorMax,
       cursorStyle,
       soundPack,
       musicVol,

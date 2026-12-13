@@ -115,6 +115,8 @@ async function run(tab, { auto, documentId, stopOnly }) {
       cursorStyle: "crystal",
       soundPack: "groove",
       swarmDensity: "standard",
+      cursorMin: 10,
+      cursorMax: 48,
       refraction: true,
       dispersion: true,
       showRulers: true,

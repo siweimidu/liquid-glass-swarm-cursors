@@ -545,6 +545,8 @@
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
     swarmDensity: "standard", // "standard" (48) | "dense" (120) | "mega" (240) | "ultra" (500)
+    cursorMin: 10,            // 游标数量下限（1..500）
+    cursorMax: 48,            // 游标数量上限（cursorMin..500）
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
     soundPack: "groove",      // "groove" | "upstream" | "lofi"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
@@ -599,6 +601,11 @@
     const preset = src.preset in PRESETS ? src.preset : DEFAULT_CONFIG.preset;
     const theme = src.theme === "light" || src.theme === "dark" || src.theme === "auto" ? src.theme : DEFAULT_CONFIG.theme;
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
+    const baseProf = DENSITY_PROFILES[swarmDensity];
+    const rawMin = typeof src.cursorMin === "number" && !Number.isNaN(src.cursorMin) ? Math.round(src.cursorMin) : baseProf.min;
+    const cursorMin = Math.max(1, Math.min(500, rawMin));
+    const rawMax = typeof src.cursorMax === "number" && !Number.isNaN(src.cursorMax) ? Math.round(src.cursorMax) : baseProf.max;
+    const cursorMax = Math.max(cursorMin, Math.min(500, rawMax));
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
     const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
     const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
@@ -621,6 +628,8 @@
       preset,
       theme,
       swarmDensity,
+      cursorMin,
+      cursorMax,
       cursorStyle,
       soundPack,
       musicVol,
@@ -2345,15 +2354,18 @@
     else if (k === "dense") d = { min: 20, max: 120, flock: 120, intro: 48 };
     else if (k === "mega") d = { min: 36, max: 240, flock: 240, intro: 90 };
     else if (k === "ultra") d = { min: 64, max: 500, flock: 500, intro: 180 };
-    if (typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth < 600) {
-      return {
-        min: Math.min(d.min, 8),
-        max: Math.min(d.max, 28),
-        flock: Math.min(d.flock, 26),
-        intro: Math.min(d.intro, 14),
-      };
+    const hasCustomMin = cfg && typeof cfg.cursorMin === "number" && !Number.isNaN(cfg.cursorMin);
+    const hasCustomMax = cfg && typeof cfg.cursorMax === "number" && !Number.isNaN(cfg.cursorMax);
+    let min = clamp(Math.round(hasCustomMin ? cfg.cursorMin : d.min), 1, 500);
+    let max = clamp(Math.round(hasCustomMax ? cfg.cursorMax : d.max), min, 500);
+    const userCustomizedBounds = (hasCustomMin && min !== 10) || (hasCustomMax && max !== 48);
+    if (!userCustomizedBounds && typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth < 600) {
+      min = Math.min(min, 8);
+      max = Math.max(min, Math.min(max, 28));
     }
-    return d;
+    const flock = max;
+    const intro = clamp(Math.round(min + (max - min) * 0.25), min, Math.min(max, 180));
+    return { min, max, flock, intro };
   }
   const MAX_ITEMS = 4000;
   const MAX_WORLD_H = 40000;
@@ -4210,6 +4222,10 @@
     <label class="hm-slider-lbl">音乐 <input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
     <label class="hm-slider-lbl">打字 <input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
   </div>
+  <div class="hm-row hm-sliders">
+    <label class="hm-slider-lbl">最少游标 <b data-a="cmin-val">10</b><input type="range" min="1" max="200" step="1" data-a="cmin" value="10" /></label>
+    <label class="hm-slider-lbl">最多游标 <b data-a="cmax-val">48</b><input type="range" min="1" max="500" step="1" data-a="cmax" value="48" /></label>
+  </div>
   <div class="hm-row">
     <span class="hm-lbl">光标外形</span>
     <div class="hm-pills">
@@ -5469,16 +5485,32 @@
           return;
         }
         // 页面上有用户鼠标：围绕鼠标所在位置呈圆形不断旋转
-        for (const c of this.cursors) {
-          if (c.leaving || !c.follow) {
-            c.leaving = false;
-            c.follow = true;
-            c.gen = null;
-            c.ov = null;
-            c.shape = "arrow";
+        const den = this.density || DEFAULT_DENSITY;
+        for (let i = 0; i < this.cursors.length; i++) {
+          const c = this.cursors[i];
+          c.ov = null;
+          c.shape = "arrow";
+          if (i < den.flock) {
+            if (c.leaving || !c.follow) {
+              c.leaving = false;
+              c.follow = true;
+              c.gen = null;
+            }
+          } else {
+            c.follow = false;
+            if (!c.leaving || !c.gen) {
+              c.leaving = true;
+              c.gen = this.leave(c, true);
+            }
           }
         }
-        const den = this.density || DEFAULT_DENSITY;
+        for (const c of [...this.cursors]) {
+          if (c.leaving && c.gen && c.gen.next(dt).done) {
+            if (c.worked) this.retired++;
+            const ix = this.cursors.indexOf(c);
+            if (ix !== -1) this.cursors.splice(ix, 1);
+          }
+        }
         this.spawnCooldown -= dt;
         if (this.cursors.length < den.flock && this.spawnCooldown <= 0) {
           const p = this.fromViewport(vp.ox + vp.vw + 36 + rand(0, 48), vp.oy + vp.vh + 36 + rand(0, 48));
@@ -5487,7 +5519,8 @@
           this.cursors.push(c);
           this.spawnCooldown = 0.025;
         }
-        this.follow(dt, this.cursors);
+        const activeOrbit = this.cursors.filter((c) => !c.leaving);
+        if (activeOrbit.length) this.follow(dt, activeOrbit);
         return;
       }
 
@@ -5611,14 +5644,29 @@
         return;
       }
       // 页面上有用户鼠标：取消离场，游标从右下角飞入并围绕当前鼠标位置呈圆形旋转
-      for (const c of this.cursors) {
-        if (c.leaving) {
-          c.leaving = false;
-          c.gen = null;
-          c.follow = true;
+      const den = this.density || DEFAULT_DENSITY;
+      for (let i = 0; i < this.cursors.length; i++) {
+        const c = this.cursors[i];
+        if (i < den.flock) {
+          if (c.leaving) {
+            c.leaving = false;
+            c.gen = null;
+            c.follow = true;
+          }
+        } else {
+          c.follow = false;
+          if (!c.leaving || !c.gen) {
+            c.leaving = true;
+            c.gen = this.leave(c, true);
+          }
         }
       }
-      const den = this.density || DEFAULT_DENSITY;
+      for (const c of [...this.cursors]) {
+        if (c.leaving && c.gen && c.gen.next(dt).done) {
+          const ix = this.cursors.indexOf(c);
+          if (ix !== -1) this.cursors.splice(ix, 1);
+        }
+      }
       this.spawnCooldown -= dt;
       if (this.cursors.length < den.flock && this.spawnCooldown <= 0) {
         const vp = this.vp;
@@ -5628,7 +5676,8 @@
         this.cursors.push(c);
         this.spawnCooldown = 0.025;
       }
-      this.follow(dt, this.cursors);
+      const activeOrbit = this.cursors.filter((c) => !c.leaving);
+      if (activeOrbit.length) this.follow(dt, activeOrbit);
     }
 
     // Boids 群体动力学：优先调用 Rust/WASM 线性内存步进（120+ 游标零 GC 分配）
@@ -6708,6 +6757,15 @@
       if (mv) mv.value = String(Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100));
       const tv = hr.querySelector('[data-a="tvol"]');
       if (tv) tv.value = String(Math.round(((this.sfx ? this.sfx.typingVol : 0.95) || 0) * 100));
+      const den = (this.engine && this.engine.density) || getDensity(cfg);
+      const cminEl = hr.querySelector('[data-a="cmin"]');
+      const cminVal = hr.querySelector('[data-a="cmin-val"]');
+      const cmaxEl = hr.querySelector('[data-a="cmax"]');
+      const cmaxVal = hr.querySelector('[data-a="cmax-val"]');
+      if (cminEl) cminEl.value = String(Math.min(200, den.min));
+      if (cminVal) cminVal.textContent = String(den.min);
+      if (cmaxEl) cmaxEl.value = String(den.max);
+      if (cmaxVal) cmaxVal.textContent = String(den.max);
       const fp = hr.querySelector('[data-a="freeplay"]');
       if (fp) {
         fp.classList.toggle("on", this.freePlay);
@@ -7116,6 +7174,25 @@
             this.sfx.setVolumes(a === "mvol" ? val : this.sfx.musicVol, a === "tvol" ? val : this.sfx.typingVol);
           }
           this._persistAudio();
+        } else if (a === "cmin" || a === "cmax") {
+          const base = window.__swarmGlassConfig || {};
+          const curDen = (this.engine && this.engine.density) || getDensity(base);
+          let nextMin = curDen.min;
+          let nextMax = curDen.max;
+          const v = Math.round(Number(inp.value) || 1);
+          if (a === "cmin") {
+            nextMin = clamp(v, 1, 500);
+            if (nextMin > nextMax) nextMax = nextMin;
+          } else {
+            nextMax = clamp(v, 1, 500);
+            if (nextMax < nextMin) nextMin = nextMax;
+          }
+          const next = Object.assign({}, base, { cursorMin: nextMin, cursorMax: nextMax });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          if (this.engine) this.engine.density = getDensity(this.view ? this.view.glassConfig : next);
+          this._persistAudio();
+          this.renderMenuUI();
         }
       });
       on(this.view.hudStage, "click", (e) => {
