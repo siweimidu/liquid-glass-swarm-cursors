@@ -155,7 +155,6 @@
       out.connect(ctx.destination);
 
       const verb = ctx.createConvolver();
-      verb.buffer = this._impulse(2.8, 2.5);
       const verbWet = ctx.createGain();
       verbWet.gain.value = this.soundPack === "upstream" ? 0.45 : this.soundPack === "lofi" ? 0.34 : 0.22;
       verb.connect(verbWet);
@@ -170,9 +169,14 @@
       this.drumBus = drumBus;
       this.verb = verb;
       this.verbWet = verbWet;
-      this.noiseBuf = this._noise(1.5);
+      this.noiseBuf = this._noise(0.8);
       this.t0 = this.now();
       this.grooveBase = this.t0;
+      setTimeout(() => {
+        if (this.verb === verb && this.ctx === ctx && !verb.buffer) {
+          try { verb.buffer = this._impulse(1.2, 2.2); } catch (_) {}
+        }
+      }, 0);
       this.resume();
       this._refreshCustomBuffers();
       return true;
@@ -247,14 +251,17 @@
       const sr = this.ctx.sampleRate;
       const n = Math.floor(sr * secs);
       const b = this.ctx.createBuffer(2, n, sr);
+      const invN = 1 / Math.max(1, n);
+      const fadeSamples = Math.max(1, sr * 0.012);
       for (let ch = 0; ch < 2; ch++) {
         const d = b.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < n; i++) {
-          const k = i / n;
+          const k = i * invN;
+          const omk = 1 - k;
           const a = 0.55 - 0.4 * k;
           lp += a * (Math.random() * 2 - 1 - lp);
-          d[i] = lp * Math.pow(1 - k, decay) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+          d[i] = lp * (omk * omk) * (i < fadeSamples ? i / fadeSamples : 1);
         }
       }
       return b;

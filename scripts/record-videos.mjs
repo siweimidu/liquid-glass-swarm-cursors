@@ -281,83 +281,168 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     console.log("Recorded:", JSON.stringify(rDark));
     }
 
-    // 3. Real GitHub Repo page recording (with GIF for README!)
+    // 3. Real GitHub Repo page recording: deterministic locked 30.0 FPS capture (0 dropped frames, silky smooth GIF & MP4)
     await cdp.send("Page.navigate", { url: "https://github.com/siweimidu/liquid-glass-swarm-cursors" });
     await sleep(3200);
-    const rRepo = await recordScenario(cdp, "github-repo-demo", async () => {
-      await sleep(350);
-      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-      await cdp.send("Runtime.evaluate", {
-        expression: `window.__swarmShot = "data:image/png;base64,${shot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", cursorStyle: "crystal", swarmDensity: "standard", refraction: true, dispersion: true, showRulers: true, ripples: true, musicOn: true, typingOn: true };`,
-      });
-      await cdp.send("Runtime.evaluate", { expression: wasmCode });
-      await cdp.send("Runtime.evaluate", { expression: lgCode });
-      await cdp.send("Runtime.evaluate", { expression: grooveCode });
-      await cdp.send("Runtime.evaluate", { expression: swarmCode });
+    const repoTmpFrames = path.join(REC_DIR, "_frames_github-repo-demo");
+    fs.rmSync(repoTmpFrames, { recursive: true, force: true });
+    fs.mkdirSync(repoTmpFrames, { recursive: true });
+    const repoShot = await cdp.send("Page.captureScreenshot", { format: "png" });
+    await cdp.send("Runtime.evaluate", {
+      expression: `window.__swarmShot = "data:image/png;base64,${repoShot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", cursorStyle: "crystal", swarmDensity: "standard", cursorMin: 4, cursorMax: 24, refraction: true, dispersion: true, showRulers: true, ripples: true, musicOn: true, typingOn: true };`,
+    });
+    await cdp.send("Runtime.evaluate", { expression: wasmCode });
+    await cdp.send("Runtime.evaluate", { expression: lgCode });
+    await cdp.send("Runtime.evaluate", { expression: grooveCode });
+    await cdp.send("Runtime.evaluate", { expression: swarmCode });
 
-      // Keep user mouse off-page (mouse = null) so on completion all cursors stream straight to bottom-right and vanish
-      for (let i = 0; i < 60; i++) {
-        await sleep(150);
-        const st = await cdp.send("Runtime.evaluate", {
-          returnByValue: true,
-          expression: `(() => { const a = window.__swarmRebuild?.app; if (a?.engine?.started) a.engine.speed = 2.4; return { started: !!a?.engine?.started }; })()`,
-        });
-        if (st.result?.value?.started) break;
-      }
-
-      // Wait until ALL visible viewport tasks finish (backlog === 0)
-      for (let i = 0; i < 75; i++) {
-        await sleep(160);
-        const st = await cdp.send("Runtime.evaluate", {
-          returnByValue: true,
-          expression: `(() => {
-            const a = window.__swarmRebuild?.app;
-            const e = a?.engine;
-            if (!e) return { done: true };
-            if (e.started) e.speed = 2.4;
-            e.mouse = null;
-            return { backlog: e.backlog(), active: e.cursors.filter(c => !!c.task).length, complete: !!a.complete };
-          })()`,
-        });
-        const v = st.result?.value;
-        if (!v || v.complete || (v.backlog === 0 && v.active === 0)) break;
-      }
-
-      // Flush below-the-fold tasks (> frontier) so complete state fires while cursors stream to bottom-right and vanish
-      await cdp.send("Runtime.evaluate", {
-        expression: `(() => {
-          const e = window.__swarmRebuild?.app?.engine;
-          if (!e) return;
-          e.mouse = null;
-          for (const t of e.tasks) {
-            if (t.state === "wait" && t.gate > e.frontier) {
-              t.state = "done";
-              t.doneAt = e.time;
-              e.waitCount = Math.max(0, e.waitCount - 1);
-              e.doneCount++;
-              if (t.item) { t.item.done = true; t.item.mode = "own"; if (t.item.total) t.item.shown = t.item.total; }
-            }
-          }
-        })()`,
-      });
-
-      // Wait until every cursor flies out bottom-right and disappears (cursors.length === 0)
-      for (let i = 0; i < 35; i++) {
-        await sleep(100);
-        const st = await cdp.send("Runtime.evaluate", {
-          returnByValue: true,
-          expression: `(() => { const a = window.__swarmRebuild?.app; const e = a?.engine; return { complete: !!a?.complete, count: e ? e.cursors.length : 0 }; })()`,
-        });
-        if (st.result?.value?.complete && st.result?.value?.count === 0) break;
-      }
-      await sleep(450); // Brief clean pause showing completed page with zero cursors, then stop recording immediately
-
-      const endStats = await cdp.send("Runtime.evaluate", {
+    for (let i = 0; i < 60; i++) {
+      await sleep(100);
+      const st = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
-        expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, complete: !!a.complete, cursorsAfterLeave: a.engine?.cursors?.length ?? -1, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
+        expression: `(() => { const a = window.__swarmRebuild?.app; return { started: !!(a && a.engine && a.engine.started && a.model && a.model.items.length > 0) }; })()`,
       });
-      return { stats: endStats.result?.value };
-    }, true);
+      if (st.result?.value?.started) break;
+    }
+
+    // Pause native rAF loop and step deterministically at exact dt = 1/30 s per frame
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const a = window.__swarmRebuild?.app;
+        if (!a) return;
+        if (a.raf) cancelAnimationFrame(a.raf);
+        a.raf = 0;
+        a.frame = () => {};
+        a.engine.speed = 2.0;
+        a.engine.mouse = null;
+        window.__stepFrame = (dt) => {
+          a.engine.step(dt);
+          a.view.render(a.engine, dt);
+          if (!a._detHud) a._detHud = 0;
+          a._detHud++;
+          if (a._detHud % 6 === 0) a.updateHud();
+          return {
+            backlog: a.engine.backlog(),
+            active: a.engine.cursors.filter(c => !!c.task).length,
+            cursors: a.engine.cursors.length,
+            complete: !!a.complete,
+            done: a.engine.doneCount,
+          };
+        };
+      })()`,
+    });
+
+    let repoFrameIdx = 0;
+    const captureStep = async (dt = 1 / 30) => {
+      const st = await cdp.send("Runtime.evaluate", {
+        awaitPromise: true,
+        returnByValue: true,
+        expression: `new Promise((resolve) => {
+          const s = window.__stepFrame(${dt});
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(s)));
+        })`,
+      });
+      const frameShot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92 });
+      const fp = path.join(repoTmpFrames, `f_${String(repoFrameIdx++).padStart(4, "0")}.jpg`);
+      fs.writeFileSync(fp, Buffer.from(frameShot.data, "base64"));
+      return st.result?.value || {};
+    };
+
+    // Capture active rebuild phase up to visible-viewport completion (~4-7s @ 30fps)
+    let st = {};
+    for (let i = 0; i < 240; i++) {
+      st = await captureStep(1 / 30);
+      if (st.complete || (st.backlog === 0 && st.active === 0)) break;
+    }
+
+    // Flush below-the-fold tasks (> frontier) so complete state fires cleanly
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const e = window.__swarmRebuild?.app?.engine;
+        if (!e) return;
+        e.mouse = null;
+        for (const t of e.tasks) {
+          if (t.state === "wait" && t.gate > e.frontier) {
+            t.state = "done";
+            t.doneAt = e.time;
+            e.waitCount = Math.max(0, e.waitCount - 1);
+            e.doneCount++;
+            if (t.item) { t.item.done = true; t.item.mode = "own"; if (t.item.total) t.item.shown = t.item.total; if (window.__swarmRebuild?.app?.engine?.dirtyItems) window.__swarmRebuild.app.engine.dirtyItems.add(t.item); }
+          }
+        }
+      })()`,
+    });
+
+    // Capture all cursors streaming bottom-right until cursors.length === 0
+    for (let i = 0; i < 120; i++) {
+      st = await captureStep(1 / 30);
+      if (st.complete && st.cursors === 0) break;
+    }
+
+    // Hold 15 crisp clean final frames (0.5s) showing completed page with zero cursors
+    for (let i = 0; i < 15; i++) {
+      st = await captureStep(1 / 30);
+    }
+
+    const endStats = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, complete: !!a.complete, cursorsAfterLeave: a.engine?.cursors?.length ?? -1, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
+    });
+
+    const repoMp4 = path.join(REC_DIR, "github-repo-demo.mp4");
+    const repoGif = path.join(REC_DIR, "github-repo-demo.gif");
+    const repoSheet = path.join(REC_DIR, "sheet-github-repo-demo.png");
+    const repoDur = repoFrameIdx / 30;
+    execFileSync(
+      FFMPEG,
+      [
+        "-y",
+        "-framerate",
+        "30",
+        "-i",
+        path.join(repoTmpFrames, "f_%04d.jpg"),
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "18",
+        repoMp4,
+      ],
+      { stdio: "pipe" }
+    );
+    const repoSheetFps = (5.6 / Math.max(2, repoDur)).toFixed(4);
+    execFileSync(
+      FFMPEG,
+      ["-y", "-i", repoMp4, "-vf", `fps=${repoSheetFps},scale=640:400,tile=3x2`, "-frames:v", "1", repoSheet],
+      { stdio: "pipe" }
+    );
+    execFileSync(
+      FFMPEG,
+      [
+        "-y",
+        "-framerate",
+        "30",
+        "-i",
+        path.join(repoTmpFrames, "f_%04d.jpg"),
+        "-vf",
+        "fps=25,scale=840:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=224:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a",
+        repoGif,
+      ],
+      { stdio: "pipe" }
+    );
+    fs.rmSync(repoTmpFrames, { recursive: true, force: true });
+    const rRepo = {
+      name: "github-repo-demo",
+      outMp4: repoMp4,
+      outGif: repoGif,
+      outSheet: repoSheet,
+      frameCount: repoFrameIdx,
+      durationSec: Number(repoDur.toFixed(2)),
+      captureFps: 30.0,
+      gifFps: 25,
+      stats: endStats.result?.value,
+    };
     console.log("Recorded:", JSON.stringify(rRepo));
 
     if (!repoOnly) {

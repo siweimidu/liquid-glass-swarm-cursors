@@ -141,6 +141,56 @@ class CDP {
       })()`,
     });
 
+    // 1b. Active-rebuild FPS benchmark while 24-32 cursors are actively rebuilding demo/index.html
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4181/demo/index.html" });
+    await sleep(600);
+    await cdp.send("Runtime.evaluate", {
+      expression: `
+        document.querySelector('[data-density="dense"]').click();
+        document.getElementById("btn-run").click();
+      `,
+    });
+    for (let i = 0; i < 60; i++) {
+      await sleep(100);
+      const ready = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => { const a = window.__swarmRebuild?.app; return !!(a && a.engine && a.engine.started && a.engine.backlog() > 10); })()`,
+      });
+      if (ready.result?.value) break;
+    }
+    const activeRebuildStats = await cdp.send("Runtime.evaluate", {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `(async () => {
+        const a = window.__swarmRebuild && window.__swarmRebuild.app;
+        const deltas = [];
+        let last = performance.now();
+        for (let i = 0; i < 75; i++) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const now = performance.now();
+          deltas.push(now - last);
+          last = now;
+        }
+        const sorted = [...deltas].sort((x, y) => x - y);
+        const total = deltas.reduce((s, v) => s + v, 0);
+        const root = a && a.view && a.view.root;
+        return {
+          cursors: a && a.engine ? a.engine.cursors.length : 0,
+          doneCount: a && a.engine ? a.engine.doneCount : 0,
+          domSelBoxes: root ? root.querySelectorAll(".sel-box").length : -1,
+          domBadges: root ? root.querySelectorAll(".badge").length : -1,
+          effectiveFps: Number(((deltas.length * 1000) / total).toFixed(1)),
+          medianMs: Number(sorted[Math.floor(sorted.length * 0.5)].toFixed(2)),
+          p95Ms: Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(2)),
+        };
+      })()`,
+    });
+    await cdp.send("Runtime.evaluate", { expression: `window.__swarmRebuild && window.__swarmRebuild.stop(false);` });
+    await sleep(300);
+
+    // 2. Full 500-cursor Canvas2D flocking benchmark
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4181/demo/index.html" });
+    await sleep(700);
     await cdp.send("Runtime.evaluate", {
       expression: `
         document.querySelector('[data-density="ultra"]').click();
@@ -157,6 +207,7 @@ class CDP {
         if (a && a.engine) {
           a.engine.flocking = true;
           a.engine.mouse = { x: 640, y: 400 };
+          a.engine.density = { min: 500, max: 500, flock: 500, intro: 500 };
           while (a.engine.cursors.length < 500) {
             const c = a.engine.makeCursor(60 + (a.engine.cursors.length % 25) * 46, 50 + Math.floor(a.engine.cursors.length / 25) * 35);
             c.follow = true;
@@ -184,12 +235,25 @@ class CDP {
       })()`,
     });
 
-    console.log("BENCHMARK_500:", JSON.stringify({ micro: micro.result.value, frameStats: frameStats.result.value }, null, 2));
+    console.log(
+      "BENCHMARK_500:",
+      JSON.stringify(
+        {
+          micro: micro.result.value,
+          activeRebuild: activeRebuildStats.result.value,
+          frameStats: frameStats.result.value,
+        },
+        null,
+        2
+      )
+    );
     cdp.close();
   } finally {
     try { chrome.kill(); } catch (_) {}
+    try { srv.closeAllConnections && srv.closeAllConnections(); } catch (_) {}
     srv.close();
     await sleep(300);
     try { fs.rmSync(prof, { recursive: true, force: true }); } catch (_) {}
+    process.exit(0);
   }
 })();

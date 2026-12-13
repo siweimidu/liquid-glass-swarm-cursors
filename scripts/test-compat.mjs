@@ -222,7 +222,14 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
       await cdp.send("Runtime.evaluate", { expression: lgCode });
       await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
-      await sleep(3000);
+      for (let w = 0; w < 30; w++) {
+        await sleep(160);
+        const st = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(() => { const a = window.__swarmRebuild?.app; return !!(a && a.engine && a.engine.started && a.engine.doneCount > 0); })()`,
+        });
+        if (st.result?.value) break;
+      }
       const res = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(() => {
@@ -233,6 +240,9 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
           const bRec = hr ? hr.querySelector('[data-a="rec"]') : null;
           const bRecHud = hr ? hr.querySelector('[data-a="rec-hud"]')?.textContent : null;
           const bMore = hr ? hr.querySelector('[data-a="more"]') : null;
+          const bRipples = hr ? hr.querySelector('[data-a="ripples"]') : null;
+          const ripplesDefaultOn = !!(bRipples && bRipples.classList.contains("on") && (!window.__swarmGlassConfig || window.__swarmGlassConfig.ripples !== false));
+          const domOverlayLeaks = a && a.view && a.view.root ? a.view.root.querySelectorAll(".sel-box, .badge").length : -1;
           const hasDualHost = !!(a && a.view && a.view.host && a.view.hudHost && a.view.host !== a.view.hudHost && a.view.root && !a.view.root.querySelector(".hud"));
           let menuWorks = false;
           if (a && hr && bMore) {
@@ -266,6 +276,8 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
             hasRecBtn: !!bRec,
             recHudLabel: bRecHud,
             hasMoreBtn: !!bMore,
+            ripplesDefaultOn,
+            domOverlayLeaks,
             menuWorks,
             idleWandering,
             capturedMediaCount,

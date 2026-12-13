@@ -1445,7 +1445,6 @@
       out.connect(ctx.destination);
 
       const verb = ctx.createConvolver();
-      verb.buffer = this._impulse(2.8, 2.5);
       const verbWet = ctx.createGain();
       verbWet.gain.value = this.soundPack === "upstream" ? 0.45 : this.soundPack === "lofi" ? 0.34 : 0.22;
       verb.connect(verbWet);
@@ -1460,9 +1459,14 @@
       this.drumBus = drumBus;
       this.verb = verb;
       this.verbWet = verbWet;
-      this.noiseBuf = this._noise(1.5);
+      this.noiseBuf = this._noise(0.8);
       this.t0 = this.now();
       this.grooveBase = this.t0;
+      setTimeout(() => {
+        if (this.verb === verb && this.ctx === ctx && !verb.buffer) {
+          try { verb.buffer = this._impulse(1.2, 2.2); } catch (_) {}
+        }
+      }, 0);
       this.resume();
       this._refreshCustomBuffers();
       return true;
@@ -1537,14 +1541,17 @@
       const sr = this.ctx.sampleRate;
       const n = Math.floor(sr * secs);
       const b = this.ctx.createBuffer(2, n, sr);
+      const invN = 1 / Math.max(1, n);
+      const fadeSamples = Math.max(1, sr * 0.012);
       for (let ch = 0; ch < 2; ch++) {
         const d = b.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < n; i++) {
-          const k = i / n;
+          const k = i * invN;
+          const omk = 1 - k;
           const a = 0.55 - 0.4 * k;
           lp += a * (Math.random() * 2 - 1 - lp);
-          d[i] = lp * Math.pow(1 - k, decay) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+          d[i] = lp * (omk * omk) * (i < fadeSamples ? i / fadeSamples : 1);
         }
       }
       return b;
@@ -3911,7 +3918,7 @@
   --lg-guide:rgba(15,23,42,.24);
   --lg-guide-flash:rgba(255,255,255,.92);
   --lg-line:rgba(51,65,85,.56);
-  --lg-ruler-bg:rgba(246,248,252,.66);
+  --lg-ruler-bg:rgba(246,248,252,.88);
   --lg-ruler-line:rgba(15,23,42,.13);
   --lg-ruler-tick:rgba(15,23,42,.32);
   --lg-ruler-text:rgba(15,23,42,.56);
@@ -3949,7 +3956,7 @@
   --lg-guide:rgba(255,255,255,.24);
   --lg-guide-flash:rgba(255,255,255,.94);
   --lg-line:rgba(226,232,240,.62);
-  --lg-ruler-bg:rgba(20,23,29,.56);
+  --lg-ruler-bg:rgba(20,23,29,.84);
   --lg-ruler-line:rgba(255,255,255,.11);
   --lg-ruler-tick:rgba(255,255,255,.26);
   --lg-ruler-text:rgba(255,255,255,.50);
@@ -3984,13 +3991,13 @@
 .layer,.port{position:absolute;overflow:hidden;pointer-events:none}
 .layer{inset:0}
 .world{position:absolute;left:0;top:0;will-change:transform}
-.it{position:absolute;left:0;top:0;transform-origin:0 0}
+.it{position:absolute;left:0;top:0;transform-origin:0 0;contain:layout style}
 .it.settle{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
-.r{background-color:var(--lg-draft-bg);box-shadow:inset 0 0 0 .75px var(--lg-draft-rim);transition:background-color .22s ease,border-radius .24s ease,box-shadow .24s ease}
+.r{background-color:var(--lg-draft-bg);box-shadow:inset 0 0 0 .75px var(--lg-draft-rim);contain:layout style paint;transition:background-color .18s ease}
 .r.st{background-color:transparent;box-shadow:none}
-.r>.f{position:absolute;inset:0;opacity:0;transition:opacity .22s ease,background-color .35s ease,border-radius .35s ease,box-shadow .35s ease,border-color .35s ease}
+.r>.f{position:absolute;inset:0;opacity:0;transition:opacity .18s ease}
 .r.st>.f{opacity:1}
-.m{background-color:var(--lg-draft-bg);box-shadow:inset 0 0 0 .75px var(--lg-draft-rim);overflow:hidden;transition:background-color .22s ease,border-radius .24s ease,box-shadow .24s ease}
+.m{background-color:var(--lg-draft-bg);box-shadow:inset 0 0 0 .75px var(--lg-draft-rim);overflow:hidden;contain:layout style paint;transition:background-color .18s ease}
 .m>.ph{position:absolute;left:50%;top:50%;width:20px;height:20px;transform:translate(-50%,-50%);opacity:.46;transition:opacity .2s}
 .m>.md{position:absolute;inset:0;width:100%;height:100%;opacity:0;clip-path:inset(0 0 100% 0);transition:opacity .35s ease,clip-path .6s cubic-bezier(.2,.75,.2,1)}
 .m.st{background-color:transparent;box-shadow:none;transition:background-color .3s ease .3s}
@@ -4022,11 +4029,11 @@
 .badge{position:absolute;left:0;top:0;padding:3px 9px;border-radius:999px;background:var(--lg-badge-bg);color:var(--lg-badge-fg);border:.75px solid var(--lg-badge-border);box-shadow:0 4px 12px rgba(0,0,0,.10),inset 0 1px 0 var(--lg-badge-rim);font:500 11px/14px var(--lg-font);letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums;will-change:transform;contain:layout style paint}
 .badge.accent{border-color:var(--lg-accent-rim);color:var(--lg-accent)}
 .rulers{position:absolute;inset:0;pointer-events:none;z-index:4}
-.ruler{position:absolute;background:var(--lg-ruler-bg);-webkit-backdrop-filter:blur(18px) saturate(185%);backdrop-filter:blur(18px) saturate(185%);pointer-events:none;will-change:transform;contain:layout style paint}
+.ruler{position:absolute;background:var(--lg-ruler-bg);pointer-events:none;will-change:transform;contain:layout style paint}
 .ruler canvas{display:block;width:100%;height:100%}
 .ruler-top{top:0;left:22px;right:0;height:22px;border-bottom:.75px solid var(--lg-ruler-line)}
 .ruler-left{top:22px;left:0;bottom:0;width:22px;border-right:.75px solid var(--lg-ruler-line)}
-.ruler-corner{position:absolute;top:0;left:0;width:22px;height:22px;display:grid;place-items:center;background:var(--lg-ruler-bg);-webkit-backdrop-filter:blur(18px) saturate(185%);backdrop-filter:blur(18px) saturate(185%);border-right:.75px solid var(--lg-ruler-line);border-bottom:.75px solid var(--lg-ruler-line);contain:layout style paint}
+.ruler-corner{position:absolute;top:0;left:0;width:22px;height:22px;display:grid;place-items:center;background:var(--lg-ruler-bg);border-right:.75px solid var(--lg-ruler-line);border-bottom:.75px solid var(--lg-ruler-line);contain:layout style paint}
 .ruler-corner svg{width:8px;height:8px;stroke:var(--lg-ruler-tick);stroke-width:1}
 .intro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.90);opacity:0;transition:opacity .42s ease,transform .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .intro.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -4188,6 +4195,50 @@
     return env;
   }
 
+  function drawRipple(ctx, rx, ry, rad, alpha, dark) {
+    if (rad <= 0.5 || alpha <= 0.01) return;
+    if (dark) {
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.86)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (rad > 3) {
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad - 1.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else {
+      ctx.globalAlpha = alpha * 0.88;
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.36)";
+      ctx.lineWidth = 1.85;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.strokeStyle = "rgba(10, 132, 255, 0.44)";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad + 1.2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (rad > 3) {
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad - 1.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
   // ------------------------------------------------------------------- view
 
   class View {
@@ -4278,6 +4329,7 @@
   <div class="hm-row">
     <span class="hm-lbl">画面与控制</span>
     <div class="hm-pills">
+      <button data-a="ripples" class="on" title="点击与元素落位时显示圆形液态玻璃波纹">点击波纹</button>
       <button data-a="skip-intro" title="跳过开场围绕网站图标旋转动画，直接建站">跳过开场</button>
       <button data-a="rec-hud" class="rec-opt">成片无栏</button>
       <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
@@ -4369,9 +4421,6 @@
         this.hudStage.setAttribute("data-lg-refract", cfg.refraction ? "1" : "0");
       }
       if (LG) {
-        const markup = LG.createDefsMarkup(cfg);
-        if (this.lgDefs) setMarkup(this.lgDefs, markup);
-        if (this.hudLgDefs) setMarkup(this.hudLgDefs, markup);
         const cs = cfg.cursorStyle || "crystal";
         if (typeof LG.createCursorAtlas === "function" && (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs)) {
           this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs);
@@ -4441,6 +4490,7 @@
     }
 
     measure() {
+      this._vpCache = null;
       this.W = innerWidth;
       this.H = innerHeight;
       this._dpr = Math.max(1, Math.min(1.5, window.devicePixelRatio || 1));
@@ -4467,13 +4517,18 @@
 
     get vp() {
       if (this.frozen) return this.frozen;
+      if (this._vpCache) return this._vpCache;
       const g = this.env.geom();
-      return { ...g, ox: this.g.ox, oy: this.g.oy };
+      return (this._vpCache = { ...g, ox: this.g.ox, oy: this.g.oy });
     }
 
     syncWorld() {
       const vp = this.vp;
-      this.world.style.transform = `translate(${-vp.sx}px,${-vp.sy}px)`;
+      const tf = `translate3d(${-vp.sx}px,${-vp.sy}px,0)`;
+      if (this._wTf !== tf) {
+        this._wTf = tf;
+        this.world.style.transform = tf;
+      }
     }
 
     mount(model) {
@@ -4571,7 +4626,11 @@
         n._st = setTimeout(() => n.classList.remove("settle"), 340);
       }
       if (it.kind === "line") {
-        n.style.transform = `translate(${it.dx}px,${it.dy}px)`;
+        const ltf = `translate3d(${f1(it.dx)}px,${f1(it.dy)}px,0)`;
+        if (n._tf !== ltf) {
+          n._tf = ltf;
+          n.style.transform = ltf;
+        }
         const pts = it.pts.slice(0, it.placed);
         const d = pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + (it.shut ? " Z" : "");
         const path = n.firstChild.firstChild;
@@ -4582,16 +4641,30 @@
         if (it.dash) path.setAttribute("stroke-dasharray", it.dash);
         return;
       }
-      const w = it.draw ? it.draw.w : it.w;
-      const h = it.draw ? it.draw.h : it.h;
-      let tf = `translate(${it.x + it.dx}px,${it.y + it.dy}px)`;
-      if (it.scale !== 1) tf += ` scale(${it.scale})`;
-      n.style.transform = tf;
-      n.style.width = w + "px";
-      n.style.height = h + "px";
+      const w = Math.max(0, Math.round(it.draw ? it.draw.w : it.w));
+      const h = Math.max(0, Math.round(it.draw ? it.draw.h : it.h));
+      const tx = f1(it.x + it.dx);
+      const ty = f1(it.y + it.dy);
+      const tf = it.scale !== 1 ? `translate3d(${tx}px,${ty}px,0) scale(${it.scale})` : `translate3d(${tx}px,${ty}px,0)`;
+      if (n._tf !== tf) {
+        n._tf = tf;
+        n.style.transform = tf;
+      }
+      if (n._w !== w) {
+        n._w = w;
+        n.style.width = w + "px";
+      }
+      if (n._h !== h) {
+        n._h = h;
+        n.style.height = h + "px";
+      }
       const c = it.clip;
-      n.style.clipPath =
+      const clipStr =
         it.done && c ? `inset(${Math.max(0, c.t - it.y)}px ${Math.max(0, it.x + it.w - c.r)}px ${Math.max(0, it.y + it.h - c.b)}px ${Math.max(0, c.l - it.x)}px)` : "";
+      if (n._clip !== clipStr) {
+        n._clip = clipStr;
+        n.style.clipPath = clipStr;
+      }
 
       if (it.kind === "rect") {
         const css = it.mode === "master" ? it.copyOf.css : it.css;
@@ -4599,8 +4672,16 @@
           n.firstChild.setAttribute("style", css);
           n._css = css;
         }
-        n.classList.toggle("st", !!it.styled);
-        n.style.borderRadius = it.styled ? (it.mode === "master" ? it.copyOf.radius : it.radius) : `${Math.min(6, Math.min(w, h) * 0.25)}px`;
+        const stBool = !!it.styled;
+        if (n._stBool !== stBool) {
+          n._stBool = stBool;
+          n.classList.toggle("st", stBool);
+        }
+        const rad = stBool ? (it.mode === "master" ? it.copyOf.radius : it.radius) : `${Math.min(6, Math.min(w, h) * 0.25)}px`;
+        if (n._rad !== rad) {
+          n._rad = rad;
+          n.style.borderRadius = rad;
+        }
       } else if (it.kind === "image") {
         const src = it.mode === "master" ? it.copyOf : it;
         if (n._src !== src) {
@@ -4633,10 +4714,26 @@
             fr.setAttribute("style", src.frame + `border-radius:${src.radius};`);
           }
         }
-        n.classList.toggle("st", !!it.styled);
-        n.style.borderRadius = it.styled ? src.radius : `${Math.min(8, Math.min(w, h) * 0.2)}px`;
-        n.style.boxShadow = it.styled ? src.shadow : "";
-        n.style.backgroundColor = it.styled && src.bg ? src.bg : "";
+        const stBool = !!it.styled;
+        if (n._stBool !== stBool) {
+          n._stBool = stBool;
+          n.classList.toggle("st", stBool);
+        }
+        const rad = stBool ? src.radius : `${Math.min(8, Math.min(w, h) * 0.2)}px`;
+        if (n._rad !== rad) {
+          n._rad = rad;
+          n.style.borderRadius = rad;
+        }
+        const sh = stBool ? src.shadow : "";
+        if (n._sh !== sh) {
+          n._sh = sh;
+          n.style.boxShadow = sh;
+        }
+        const bg = stBool && src.bg ? src.bg : "";
+        if (n._bg !== bg) {
+          n._bg = bg;
+          n.style.backgroundColor = bg;
+        }
       } else if (it.kind === "text") {
         let content;
         if (it.mode === "master") {
@@ -4651,7 +4748,11 @@
           it._last = reveal(it, it.shown);
           it.rshown = it.shown;
         }
-        content.classList.toggle("sa", !!it.selAll);
+        const saBool = !!it.selAll;
+        if (content._saBool !== saBool) {
+          content._saBool = saBool;
+          content.classList.toggle("sa", saBool);
+        }
         const wantCaret = it.editing && !it.selAll && it.mode !== "master";
         if (wantCaret) {
           if (!it._caret) {
@@ -4659,18 +4760,27 @@
             it._caret.className = "caret";
           }
           const last = it._last;
-          if (last && last.parentNode) last.parentNode.insertBefore(it._caret, last.nextSibling);
-          else content.insertBefore(it._caret, content.firstChild);
+          if (last && last.parentNode) {
+            if (it._caret.previousSibling !== last || it._caret.parentNode !== last.parentNode) {
+              last.parentNode.insertBefore(it._caret, last.nextSibling);
+            }
+          } else if (content.firstChild !== it._caret) {
+            content.insertBefore(it._caret, content.firstChild);
+          }
         } else if (it._caret && it._caret.parentNode) it._caret.remove();
         if (it.scale !== 1) {
           const ox = it.tb.x - it.x + (it.align === "center" ? it.tb.w / 2 : it.align === "right" || it.align === "end" ? it.tb.w : 0);
-          n.style.transformOrigin = `${ox}px ${it.tb.y - it.y}px`;
+          const to = `${ox}px ${it.tb.y - it.y}px`;
+          if (n._to !== to) {
+            n._to = to;
+            n.style.transformOrigin = to;
+          }
         }
       }
     }
 
     emitRipple(x, y) {
-      if (!this.glassConfig || !this.glassConfig.ripples) return;
+      if (this.glassConfig && this.glassConfig.ripples === false) return;
       if (x < -30 || y < -30 || x > this.W + 30 || y > this.H + 30) return;
       if (WASM && typeof WASM.pushRipple === "function") {
         WASM.pushRipple(x, y);
@@ -4678,6 +4788,10 @@
       }
       if (this._ripples.length >= 24) this._ripples.shift();
       this._ripples.push({ x, y, t: 0 });
+    }
+
+    pulse(x, y) {
+      this.emitRipple(x, y);
     }
 
     _getSelBox(i) {
@@ -4796,6 +4910,15 @@
       }
 
       // 3. 游标覆盖层（选区、下划线、标尺延伸线、尺寸标签）
+      const pushBadge = (bx, by, acc, text) => {
+        if (badgeItems.length >= 6) return;
+        for (let i = 0; i < badgeItems.length; i++) {
+          const b = badgeItems[i];
+          if (Math.abs(bx - b.bx) < 92 && Math.abs(by - b.by) < 26) return;
+        }
+        badgeItems.push({ bx, by, acc, text });
+      };
+
       if (E.userDragBox && E.userDragBox.w > 2 && E.userDragBox.h > 2) {
         const b = E.userDragBox;
         const bx0 = f1(b.x);
@@ -4804,13 +4927,16 @@
         const bh = f1(b.h);
         boxes.push({ x: bx0, y: by0, w: bw, h: bh, handles: true, accent: !!b.accent, area: bw * bh });
         const bx = f1(clamp(bx0 + bw / 2, 42, Math.max(42, W - 42)));
-        let by = by0 + bh + 10;
-        if (by > H - 92) by = Math.max(12, by0 - 26);
-        badgeItems.push({ bx, by: f1(clamp(by, 12, H - 92)), acc: !!b.accent, text: `${Math.round(bw)} × ${Math.round(bh)}` });
+        let by = f1(by0 + bh + 10);
+        if (by > H - 84) by = f1(by0 - 26);
+        if (by >= 10 && by <= H - 84) pushBadge(bx, by, !!b.accent, `${Math.round(bw)} × ${Math.round(bh)}`);
       }
       for (const c of E.cursors) {
         if (!c.ov) continue;
         const st = c.sticky;
+        const cx = X(c.x, st);
+        const cy = Y(c.y, st);
+        const cursorVisible = cx >= -24 && cx <= W + 24 && cy >= -24 && cy <= H + 24;
         for (const v of c.ov()) {
           if (v.t === "box") {
             const x = X(v.b.x, st);
@@ -4818,10 +4944,11 @@
             const w = f1(v.b.w);
             const h = f1(v.b.h);
             const isAcc = v.color === "red";
-            if (w > 1 && h > 1 && x + w > -40 && x < W + 40 && y + h > -40 && y < H + 40) {
+            const boxVisible = w > 4 && h > 4 && x + w > 4 && x < W - 4 && y + h > 4 && y < H - 4;
+            if (boxVisible) {
               boxes.push({ x, y, w, h, handles: !!v.handles, accent: isAcc, area: w * h });
             }
-            if (ctx && v.underline && v.underline.w > 0) {
+            if (ctx && v.underline && v.underline.w > 0 && boxVisible) {
               const u = v.underline;
               const ux = X(u.x, st);
               const uy = Y(u.y, st);
@@ -4834,7 +4961,7 @@
               ctx.stroke();
               ctx.restore();
             }
-            if (ctx && v.rulerLines && rt > 0.05 && x > RULER + 4 && y > RULER + 4) {
+            if (ctx && v.rulerLines && rt > 0.05 && boxVisible && x > RULER + 4 && y > RULER + 4) {
               ctx.save();
               ctx.globalAlpha = rt * 0.72;
               ctx.strokeStyle = accentLine;
@@ -4848,21 +4975,24 @@
               ctx.stroke();
               ctx.restore();
             }
-            if (v.badge && w > 0) {
-              const padX = (rt > 0.05 ? RULER : 0) + 34;
+            // 仅当选框与对应游标均在可见视口内且未重叠时才显示尺寸徽章，彻底消除边缘粘连幽灵标签
+            if (v.badge && boxVisible && cursorVisible) {
+              const padX = (rt > 0.05 ? RULER : 0) + 38;
               const minY = (rt > 0.05 ? RULER : 0) + 6;
-              const bx = f1(clamp(x + w / 2, padX, Math.max(padX, W - 34)));
-              let by = y + h + 9;
-              if (by > H - 92) by = Math.max(minY, y - 26);
-              by = f1(clamp(by, minY, H - 92));
-              badgeItems.push({ bx, by, acc: isAcc, text: v.badge });
+              const maxY = H - 84;
+              const bx = f1(x + w / 2);
+              let by = f1(y + h + 9);
+              if (by > maxY) by = f1(y - 26);
+              if (bx >= padX && bx <= W - 38 && by >= minY && by <= maxY) {
+                pushBadge(bx, by, isAcc, v.badge);
+              }
             }
           } else if (v.t === "measure") {
             const ax = X(v.a.x, st);
             const ay = Y(v.a.y, st);
             const zx = X(v.b.x, st);
             const zy = Y(v.b.y, st);
-            if (ctx) {
+            if (ctx && cursorVisible) {
               ctx.save();
               ctx.strokeStyle = accentLine;
               ctx.lineWidth = 1;
@@ -4872,107 +5002,113 @@
               ctx.stroke();
               ctx.restore();
             }
-            const horiz = ay === zy;
-            const padX = (rt > 0.05 ? RULER : 0) + 26;
-            const bx = f1(clamp(horiz ? (ax + zx) / 2 : ax + 20, padX, Math.max(padX, W - 26)));
-            const by = f1(clamp(horiz ? ay + 8 : (ay + zy) / 2 - 10, (rt > 0.05 ? RULER : 0) + 6, H - 92));
-            badgeItems.push({ bx, by, acc: true, text: v.label });
+            const horiz = Math.abs(ay - zy) < 0.5;
+            const padX = (rt > 0.05 ? RULER : 0) + 28;
+            const minY = (rt > 0.05 ? RULER : 0) + 6;
+            const maxY = H - 84;
+            const bx = f1(horiz ? (ax + zx) / 2 : ax + 20);
+            const by = f1(horiz ? ay + 8 : (ay + zy) / 2 - 10);
+            if (cursorVisible && bx >= padX && bx <= W - 28 && by >= minY && by <= maxY) {
+              pushBadge(bx, by, true, v.label);
+            }
           }
         }
       }
 
-      // 4. 混合选区渲染：最多 4 个 DOM 晶透选区，其余直接在 fxCanvas 批处理绘制，彻底消除 GPU backdrop-filter 读回掉帧
-      const maxDomSel = 4;
-      const domBoxes = [];
-      if (boxes.length <= maxDomSel) {
-        for (let i = 0; i < boxes.length; i++) domBoxes.push(boxes[i]);
-      } else {
-        const sortedIdx = boxes
-          .map((bx, idx) => ({ idx, area: bx.area + (bx.handles ? 2e5 : 0) }))
-          .sort((a, b) => b.area - a.area);
-        const picked = new Set();
-        for (let i = 0; i < maxDomSel; i++) picked.add(sortedIdx[i].idx);
-        const canvasBoxes = [];
+      // 4. 全量 fxCanvas 批处理绘制液态玻璃选框与珍珠角点（0 DOM 选框节点操作，彻底消除回流卡顿）
+      if (ctx && boxes.length) {
+        ctx.save();
         for (let i = 0; i < boxes.length; i++) {
-          if (picked.has(i)) domBoxes.push(boxes[i]);
-          else canvasBoxes.push(boxes[i]);
-        }
-        if (ctx && canvasBoxes.length) {
-          ctx.save();
-          ctx.strokeStyle = dark ? "rgba(255,255,255,0.48)" : "rgba(15,23,42,0.28)";
-          ctx.fillStyle = dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.20)";
+          const bx = boxes[i];
+          const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3, 12);
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(bx.x, bx.y, bx.w, bx.h, rad);
+          else ctx.rect(bx.x, bx.y, bx.w, bx.h);
+          ctx.fillStyle = bx.accent
+            ? (dark ? "rgba(64,156,255,0.12)" : "rgba(10,132,255,0.09)")
+            : (dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.22)");
+          ctx.fill();
+          ctx.strokeStyle = bx.accent
+            ? accentLine
+            : (dark ? "rgba(255,255,255,0.54)" : "rgba(15,23,42,0.28)");
           ctx.lineWidth = 1;
-          for (let i = 0; i < canvasBoxes.length; i++) {
-            const bx = canvasBoxes[i];
-            const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3, 12);
+          ctx.stroke();
+
+          if (bx.w > 22 && bx.h > 14) {
             ctx.beginPath();
-            if (typeof ctx.roundRect === "function") ctx.roundRect(bx.x, bx.y, bx.w, bx.h, rad);
-            else ctx.rect(bx.x, bx.y, bx.w, bx.h);
-            ctx.fill();
+            const inset = Math.min(rad * 0.65, 6);
+            ctx.moveTo(bx.x + inset, bx.y + 1);
+            ctx.lineTo(bx.x + bx.w - inset, bx.y + 1);
+            ctx.strokeStyle = dark ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.72)";
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           }
-          ctx.restore();
+
+          if (bx.handles) {
+            const pts = [
+              [bx.x, bx.y],
+              [bx.x + bx.w, bx.y],
+              [bx.x, bx.y + bx.h],
+              [bx.x + bx.w, bx.y + bx.h],
+            ];
+            ctx.fillStyle = dark ? "rgba(240,245,252,0.92)" : "rgba(255,255,255,0.96)";
+            ctx.strokeStyle = dark ? "rgba(255,255,255,0.58)" : "rgba(15,23,42,0.28)";
+            ctx.lineWidth = 0.85;
+            for (let j = 0; j < 4; j++) {
+              ctx.beginPath();
+              ctx.arc(pts[j][0], pts[j][1], 3.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
         }
+        ctx.restore();
       }
 
-      for (let i = 0; i < domBoxes.length; i++) {
-        const bx = domBoxes[i];
-        const node = this._getSelBox(i);
-        const rad = f1(clamp(Math.min(bx.w, bx.h) * 0.16, 4, 14));
-        node.style.display = "";
-        node.style.transform = `translate3d(${bx.x}px,${bx.y}px,0)`;
-        node.style.width = `${bx.w}px`;
-        node.style.height = `${bx.h}px`;
-        node.style.borderRadius = `${rad}px`;
-        node.classList.toggle("has-h", bx.handles);
-        node.classList.toggle("accent", bx.accent);
-      }
-      for (let i = domBoxes.length; i < this._selPool.length; i++) {
-        if (this._selPool[i].style.display !== "none") this._selPool[i].style.display = "none";
+      // 5. fxCanvas 批处理绘制尺寸胶囊徽章（0 DOM 标签节点操作）
+      if (ctx && badgeItems.length) {
+        ctx.save();
+        ctx.font = '500 11px -apple-system,BlinkMacSystemFont,"SF Pro Text","Microsoft YaHei UI",system-ui,sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < badgeItems.length; i++) {
+          const bi = badgeItems[i];
+          const tw = ctx.measureText(bi.text).width;
+          const pw = Math.round(tw + 18);
+          const ph = 20;
+          const px = Math.round(bi.bx - pw / 2);
+          const py = Math.round(bi.by);
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(px, py, pw, ph, 10);
+          else ctx.rect(px, py, pw, ph);
+          ctx.fillStyle = dark ? "rgba(24,28,36,0.82)" : "rgba(255,255,255,0.88)";
+          ctx.fill();
+          ctx.strokeStyle = bi.acc
+            ? (dark ? "rgba(64,156,255,0.58)" : "rgba(10,132,255,0.46)")
+            : (dark ? "rgba(255,255,255,0.20)" : "rgba(15,23,42,0.14)");
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+          ctx.fillStyle = bi.acc ? (dark ? "#60A5FA" : "#0A84FF") : (dark ? "#F5F5F7" : "#1D1D1F");
+          ctx.fillText(bi.text, px + pw / 2, py + ph / 2 + 0.5);
+        }
+        ctx.restore();
       }
 
-      // 5. DOM 节点池更新尺寸标签（上限 8 个，零 innerHTML 销毁/重建）
-      const badgeLimit = Math.min(badgeItems.length, 8);
-      for (let i = 0; i < badgeLimit; i++) {
-        const bi = badgeItems[i];
-        const node = this._getBadge(i);
-        node.style.display = "";
-        node.style.transform = `translate3d(${bi.bx}px,${bi.by}px,0) translateX(-50%)`;
-        if (node._acc !== bi.acc) {
-          node.classList.toggle("accent", bi.acc);
-          node._acc = bi.acc;
-        }
-        if (node._txt !== bi.text) {
-          node.textContent = bi.text;
-          node._txt = bi.text;
-        }
-      }
-      for (let i = badgeLimit; i < this._badgePool.length; i++) {
-        if (this._badgePool[i].style.display !== "none") this._badgePool[i].style.display = "none";
-      }
-
-      // 6. Canvas2D 绘制 54px 扩散晶莹涟漪（由 Rust WASM 步进或 JS 兜底）
+      // 6. Canvas2D 绘制双环晶莹点击波纹（浅色/深色背景均高对比清晰可见）
       if (ctx) {
         if (WASM && typeof WASM.stepRipples === "function") {
           const rip = WASM.stepRipples(dt);
           if (rip.count > 0) {
             ctx.save();
-            ctx.strokeStyle = rippleCol;
-            ctx.lineWidth = 1.4;
             const d = rip.data;
             for (let i = 0; i < rip.count; i++) {
               const o = i * 4;
-              ctx.globalAlpha = d[o + 3];
-              ctx.beginPath();
-              ctx.arc(d[o], d[o + 1], d[o + 2], 0, Math.PI * 2);
-              ctx.stroke();
+              drawRipple(ctx, d[o], d[o + 1], d[o + 2] * 1.18, d[o + 3], dark);
             }
             ctx.restore();
           }
         } else if (this._ripples.length) {
           ctx.save();
-          ctx.strokeStyle = rippleCol;
-          ctx.lineWidth = 1.4;
           for (let i = this._ripples.length - 1; i >= 0; i--) {
             const r = this._ripples[i];
             r.t += dt;
@@ -4982,12 +5118,9 @@
             }
             const p = r.t / 0.56;
             const e = 1 - Math.pow(1 - p, 3);
-            const rad = 27 * (0.16 + 1.06 * e);
-            const alpha = p < 0.55 ? 0.92 - (0.5 * p) / 0.55 : 0.42 * (1 - (p - 0.55) / 0.45);
-            ctx.globalAlpha = alpha;
-            ctx.beginPath();
-            ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
-            ctx.stroke();
+            const rad = 32 * (0.16 + 1.06 * e);
+            const alpha = p < 0.55 ? 0.94 - (0.5 * p) / 0.55 : 0.44 * (1 - (p - 0.55) / 0.45);
+            drawRipple(ctx, r.x, r.y, rad, alpha, dark);
           }
           ctx.restore();
         }
@@ -5328,7 +5461,7 @@
         x += vp.ox - vp.sx;
         y += vp.oy - vp.sy;
       }
-      if (this.view && (kind === "rect" || kind === "image" || kind === "dup")) {
+      if (this.view && (kind === "rect" || kind === "image" || kind === "dup" || kind === "text" || kind === "edit")) {
         this.view.emitRipple(x, y);
       }
       if (!this.sfx) return;
@@ -6009,19 +6142,33 @@
       c.shape = "cross";
       yield* this.moveTo(c, { x: it.x, y: it.y });
       c.press = 1;
+      if (this.view) {
+        const sp = this.scr(c);
+        this.view.emitRipple(sp.x, sp.y);
+      }
       it.vis = true;
       if (it.big) it.styled = true;
       it.draw = { w: 0, h: 0 };
       bump(it);
       c.ov = () => [this.selection(it)];
       const end = this.dragEnd(c, it);
+      let lastRw = -1;
+      let lastRh = -1;
       yield* this.moveTo(c, end, {
         speed: 0.75,
         drag: true,
         bend: 0,
         onStep: () => {
-          it.draw = { w: Math.max(0, c.x - it.x), h: Math.max(0, c.y - it.y) };
-          bump(it);
+          const nw = Math.max(0, c.x - it.x);
+          const nh = Math.max(0, c.y - it.y);
+          it.draw = { w: nw, h: nh };
+          const rw = Math.round(nw);
+          const rh = Math.round(nh);
+          if (rw !== lastRw || rh !== lastRh) {
+            lastRw = rw;
+            lastRh = rh;
+            bump(it);
+          }
         },
       });
       if (end.x < it.x + it.w - 0.5 || end.y < it.y + it.h - 0.5) {
@@ -6799,6 +6946,8 @@
       if (cminVal) cminVal.textContent = String(den.min);
       if (cmaxEl) cmaxEl.value = String(Math.min(120, den.max));
       if (cmaxVal) cmaxVal.textContent = String(den.max);
+      const ripBtn = hr.querySelector('[data-a="ripples"]');
+      if (ripBtn) ripBtn.classList.toggle("on", cfg.ripples !== false);
       const siBtn = hr.querySelector('[data-a="skip-intro"]');
       if (siBtn) siBtn.classList.toggle("on", !!cfg.skipIntro);
       const fp = hr.querySelector('[data-a="freeplay"]');
@@ -6963,7 +7112,7 @@
     }
 
     async scan() {
-      if (window.__swarmBootMode) return;
+      if (window.__swarmBootMode || (this.view && this.view.glassConfig && this.view.glassConfig.skipIntro)) return;
       const env = this.env;
       const g = env.geom();
       const H = env.scrollHeight();
@@ -6972,17 +7121,15 @@
       const prevSB = htmlEl.style.scrollBehavior;
       htmlEl.style.scrollBehavior = "auto";
       this.view.frozen = { ...this.view.vp };
-      const hasLenis = htmlEl.classList.contains("lenis");
-      const steps = hasLenis ? Math.min(6, Math.ceil(H / (g.vh * 1.2))) : Math.min(28, Math.ceil(H / (g.vh * 0.85)));
+      const steps = Math.min(3, Math.ceil(H / (g.vh * 1.5)));
       for (let i = 1; i <= steps && !this.dead; i++) {
         env.scrollTo(Math.min(H, (H / steps) * i));
-        await nextFrame();
-        await sleep(30);
+        await sleep(16);
       }
       env.scrollTo(g.sy, g.sx);
       await nextFrame();
-      await sleep(hasLenis ? 180 : 750);
-      for (let retry = 0; retry < 4; retry++) {
+      await sleep(80);
+      for (let retry = 0; retry < 2; retry++) {
         const cur = env.geom();
         if (Math.abs(cur.sy - g.sy) < 2 && Math.abs(cur.sx - g.sx) < 2) break;
         env.scrollTo(g.sy, g.sx);
@@ -6990,6 +7137,7 @@
       }
       htmlEl.style.scrollBehavior = prevSB;
       this.view.frozen = null;
+      this.view._vpCache = null;
     }
 
     bind() {
@@ -6999,6 +7147,7 @@
       };
       const scrollTarget = this.env.isRoot ? window : this.env.scroller;
       on(scrollTarget, "scroll", () => {
+        this.view._vpCache = null;
         if (!this.view.frozen) this.view.syncWorld();
       }, { passive: true });
       on(window, "resize", () => this.view.measure());
@@ -7062,7 +7211,13 @@
       // 桌面端自由交互模式：左键点击爆发/拖拽框选，右键或双击切换漩涡
       let ptrDrag = null;
       on(this.view.host, "pointerdown", (e) => {
-        if (!this.freePlay || e.pointerType === "touch") return;
+        if (e.pointerType === "touch") return;
+        if (!this.freePlay) {
+          if (e.button === 0 && this.engine && this.engine.started) {
+            this.view.pulse(e.clientX, e.clientY);
+          }
+          return;
+        }
         if (e.button === 0) {
           ptrDrag = { x0: e.clientX, y0: e.clientY, moved: false, lastTick: 0 };
           this.view.pulse(e.clientX, e.clientY);
@@ -7285,6 +7440,13 @@
           if (this.view) this.view.applyGlassConfig(next);
           this._persistAudio();
           this.renderMenuUI();
+        } else if (a === "ripples") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { ripples: base.ripples === false });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
         } else if (a === "skip-intro") {
           const base = window.__swarmGlassConfig || {};
           const next = Object.assign({}, base, { skipIntro: !base.skipIntro });
@@ -7299,6 +7461,8 @@
     _persistAudio() {
       const base = window.__swarmGlassConfig || {};
       const cfg = Object.assign({}, base, {
+        ripples: base.ripples !== false,
+        skipIntro: !!base.skipIntro,
         musicOn: this.sfx ? this.sfx.musicOn : true,
         typingOn: this.sfx ? this.sfx.typingOn : true,
         soundPack: this.sfx ? this.sfx.soundPack : (base.soundPack || "groove"),
@@ -7530,6 +7694,7 @@
 
     frame(now) {
       if (this.dead) return;
+      if (this.view) this.view._vpCache = null;
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
       try {
