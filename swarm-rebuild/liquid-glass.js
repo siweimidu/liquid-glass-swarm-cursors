@@ -41,9 +41,11 @@
     typingOn: true,           // 打字与点击交互音效 (K)
     recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
     recordAutoScroll: true,   // 录屏时自动滚动直至整个页面重构完成 (默认开启)
-    realPixelRefraction: false, // 真实背景像素采样折射 (默认关闭，较吃性能)
-    audioReactive: false,     // 声驱涟漪：音频频谱实时驱动玻璃律动与波纹 (默认关闭，较吃性能)
-    customPackJson: "",       // 导入的标准 JSON/SVG 扩展皮肤/音效包内容
+    customPackJson: "",       // 兼容旧版单包字段
+    savedSkins: [],           // 持久化保存的自定义游标皮肤列表 [{ id, name, svg, hotspot }]
+    activeSkinId: "",         // 当前选中的自定义皮肤 ID
+    savedSoundPacks: [],      // 持久化保存的自定义音效包列表 [{ id, name, bpm, musicUrl, typingUrl }]
+    activeSoundPackId: "",    // 当前选中的自定义音效包 ID
   });
 
   const SAMPLE_PACK_JSON = JSON.stringify(
@@ -199,9 +201,33 @@
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
     const recordAutoScroll = typeof src.recordAutoScroll === "boolean" ? src.recordAutoScroll : DEFAULT_CONFIG.recordAutoScroll;
-    const realPixelRefraction = typeof src.realPixelRefraction === "boolean" ? src.realPixelRefraction : DEFAULT_CONFIG.realPixelRefraction;
-    const audioReactive = typeof src.audioReactive === "boolean" ? src.audioReactive : DEFAULT_CONFIG.audioReactive;
     const customPackJson = typeof src.customPackJson === "string" ? src.customPackJson : "";
+    const savedSkins = Array.isArray(src.savedSkins)
+      ? src.savedSkins
+          .filter((s) => s && typeof s === "object" && typeof s.svg === "string")
+          .slice(0, 16)
+          .map((s, idx) => ({
+            id: typeof s.id === "string" && s.id ? s.id : `skin_${idx + 1}`,
+            name: typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 28) : `自定义皮肤 ${idx + 1}`,
+            svg: sanitizeSvgMarkup(s.svg),
+            hotspot: Array.isArray(s.hotspot) && s.hotspot.length >= 2 ? [Number(s.hotspot[0]) || 5, Number(s.hotspot[1]) || 4] : [5, 4],
+          }))
+          .filter((s) => !!s.svg)
+      : [];
+    const activeSkinId = typeof src.activeSkinId === "string" ? src.activeSkinId : "";
+    const savedSoundPacks = Array.isArray(src.savedSoundPacks)
+      ? src.savedSoundPacks
+          .filter((p) => p && typeof p === "object")
+          .slice(0, 16)
+          .map((p, idx) => ({
+            id: typeof p.id === "string" && p.id ? p.id : `snd_${idx + 1}`,
+            name: typeof p.name === "string" && p.name.trim() ? p.name.trim().slice(0, 28) : `自定义音效 ${idx + 1}`,
+            bpm: Number.isFinite(Number(p.bpm)) && Number(p.bpm) >= 60 && Number(p.bpm) <= 200 ? Math.round(Number(p.bpm)) : 120,
+            musicUrl: typeof p.musicUrl === "string" ? p.musicUrl.trim() : "",
+            typingUrl: typeof p.typingUrl === "string" ? p.typingUrl.trim() : "",
+          }))
+      : [];
+    const activeSoundPackId = typeof src.activeSoundPackId === "string" ? src.activeSoundPackId : "";
     return {
       preset,
       theme,
@@ -224,9 +250,11 @@
       typingOn,
       recordShowHud,
       recordAutoScroll,
-      realPixelRefraction,
-      audioReactive,
       customPackJson,
+      savedSkins,
+      activeSkinId,
+      savedSoundPacks,
+      activeSoundPackId,
     };
   }
 
@@ -854,6 +882,19 @@
     };
   }
 
+  function resolveCustomSvg(cfg) {
+    if (!cfg || cfg.cursorStyle !== "custom") return "";
+    if (Array.isArray(cfg.savedSkins) && cfg.savedSkins.length) {
+      const hit = cfg.activeSkinId ? cfg.savedSkins.find((s) => s.id === cfg.activeSkinId) : cfg.savedSkins[0];
+      if (hit && hit.svg) return hit.svg;
+    }
+    if (cfg.customPackJson) {
+      const parsed = parseCustomPack(cfg.customPackJson);
+      if (parsed && parsed.cursor && parsed.cursor.svg) return parsed.cursor.svg;
+    }
+    return "";
+  }
+
   window.__swarmLiquidGlass = Object.freeze({
     DEFAULT_CONFIG,
     DENSITY_PROFILES,
@@ -864,6 +905,7 @@
     SAMPLE_PACK_JSON,
     sanitizeConfig,
     parseCustomPack,
+    resolveCustomSvg,
     sanitizeSvgMarkup,
     createDefsMarkup,
     pickBoxFilterId,

@@ -34,8 +34,6 @@ const clrCustomMusic = $("#clr-custom-music");
 const clrCustomTyping = $("#clr-custom-typing");
 const chkRecordHud = $("#opt-record-hud");
 const chkRecordScroll = $("#opt-record-scroll");
-const chkRealRefract = $("#opt-real-refract");
-const chkAudioReact = $("#opt-audio-react");
 const fileCustomPack = $("#file-custom-pack");
 const dlSamplePack = $("#dl-sample-pack");
 const clrCustomPack = $("#clr-custom-pack");
@@ -64,9 +62,11 @@ const DEFAULT_GLASS = {
   customTypingUrl: "",
   recordShowHud: false,
   recordAutoScroll: true,
-  realPixelRefraction: false,
-  audioReactive: false,
   customPackJson: "",
+  savedSkins: [],
+  activeSkinId: "",
+  savedSoundPacks: [],
+  activeSoundPackId: "",
 };
 
 const hasChromeStorage = typeof chrome !== "undefined" && !!chrome.storage && !!chrome.storage.local;
@@ -246,18 +246,16 @@ async function renderGlass() {
   }
   if (chkRecordHud) chkRecordHud.checked = !!cfg.recordShowHud;
   if (chkRecordScroll) chkRecordScroll.checked = cfg.recordAutoScroll !== false;
-  if (chkRealRefract) chkRealRefract.checked = !!cfg.realPixelRefraction;
-  if (chkAudioReact) chkAudioReact.checked = !!cfg.audioReactive;
   if (lblCustomPack) {
-    if (cfg.customPackJson) {
-      try {
-        const j = JSON.parse(cfg.customPackJson);
-        lblCustomPack.textContent = `已导入 JSON 扩展包：${(j && j.name) || "自定义包"}`;
-      } catch (_) {
-        lblCustomPack.textContent = "已导入 W3C SVG 自定义光标皮肤";
-      }
+    const skins = Array.isArray(cfg.savedSkins) ? cfg.savedSkins : [];
+    const sounds = Array.isArray(cfg.savedSoundPacks) ? cfg.savedSoundPacks : [];
+    if (skins.length || sounds.length) {
+      const parts = [];
+      if (skins.length) parts.push(`已持久保存 ${skins.length} 套皮肤（${skins.map((s) => s.name).join(" / ")}）`);
+      if (sounds.length) parts.push(`已持久保存 ${sounds.length} 套音效包（${sounds.map((p) => p.name).join(" / ")}）`);
+      lblCustomPack.textContent = parts.join("；");
     } else {
-      lblCustomPack.textContent = "支持官方 JSON 皮肤/音效包格式或标准 W3C SVG 光标文件";
+      lblCustomPack.textContent = "支持官方 JSON 皮肤/音效包格式或标准 W3C SVG 光标文件（导入后自动本地持久化保存）";
     }
   }
 }
@@ -366,20 +364,27 @@ if (clrCustomMusic) clrCustomMusic.addEventListener("click", () => saveGlass({ c
 if (clrCustomTyping) clrCustomTyping.addEventListener("click", () => saveGlass({ customTypingUrl: "" }));
 if (chkRecordHud) chkRecordHud.addEventListener("change", () => saveGlass({ recordShowHud: chkRecordHud.checked }));
 if (chkRecordScroll) chkRecordScroll.addEventListener("change", () => saveGlass({ recordAutoScroll: chkRecordScroll.checked }));
-if (chkRealRefract) chkRealRefract.addEventListener("change", () => saveGlass({ realPixelRefraction: chkRealRefract.checked }));
-if (chkAudioReact) chkAudioReact.addEventListener("change", () => saveGlass({ audioReactive: chkAudioReact.checked }));
 if (fileCustomPack) {
   fileCustomPack.addEventListener("change", () => {
     const file = fileCustomPack.files && fileCustomPack.files[0];
     fileCustomPack.value = "";
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = typeof reader.result === "string" ? reader.result.trim() : "";
       if (!text) return;
+      const cur = await loadGlassConfig();
+      const skins = Array.isArray(cur.savedSkins) ? [...cur.savedSkins] : [];
+      const sounds = Array.isArray(cur.savedSoundPacks) ? [...cur.savedSoundPacks] : [];
       if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(file.name)) {
-        saveGlass({ customPackJson: text, cursorStyle: "custom" });
-        say(`已导入 W3C SVG 光标皮肤：${file.name}`);
+        const name = (file.name || "自定义 SVG").replace(/\.svg$/i, "").slice(0, 28);
+        const existingIdx = skins.findIndex((s) => s.name === name);
+        const id = existingIdx >= 0 ? skins[existingIdx].id : `skin_${Date.now().toString(36)}`;
+        const entry = { id, name, svg: text, hotspot: [5, 4] };
+        if (existingIdx >= 0) skins[existingIdx] = entry;
+        else skins.push(entry);
+        saveGlass({ customPackJson: text, savedSkins: skins.slice(-16), activeSkinId: id, cursorStyle: "custom" });
+        say(`已导入并本地保存 SVG 皮肤：${name}`);
         return;
       }
       try {
@@ -388,12 +393,40 @@ if (fileCustomPack) {
           say("JSON 格式不符合规范：请包含 cursor 或 audio 字段。");
           return;
         }
+        const name = (typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : file.name.replace(/\.json$/i, "")).slice(0, 28);
         const patch = { customPackJson: text };
-        if (obj.cursor && obj.cursor.svg) patch.cursorStyle = "custom";
-        if (obj.audio && obj.audio.musicUrl) patch.customMusicUrl = obj.audio.musicUrl;
-        if (obj.audio && obj.audio.typingUrl) patch.customTypingUrl = obj.audio.typingUrl;
+        if (obj.cursor && obj.cursor.svg) {
+          const existingIdx = skins.findIndex((s) => s.name === name);
+          const id = existingIdx >= 0 ? skins[existingIdx].id : `skin_${Date.now().toString(36)}`;
+          const hs = Array.isArray(obj.cursor.hotspot) && obj.cursor.hotspot.length >= 2 ? [Number(obj.cursor.hotspot[0]) || 5, Number(obj.cursor.hotspot[1]) || 4] : [5, 4];
+          const entry = { id, name, svg: obj.cursor.svg, hotspot: hs };
+          if (existingIdx >= 0) skins[existingIdx] = entry;
+          else skins.push(entry);
+          patch.savedSkins = skins.slice(-16);
+          patch.activeSkinId = id;
+          patch.cursorStyle = "custom";
+        }
+        if (obj.audio && typeof obj.audio === "object") {
+          const existingIdx = sounds.findIndex((p) => p.name === name);
+          const id = existingIdx >= 0 ? sounds[existingIdx].id : `snd_${Date.now().toString(36)}`;
+          const bpm = Number(obj.audio.bpm);
+          const entry = {
+            id,
+            name,
+            bpm: Number.isFinite(bpm) && bpm >= 60 && bpm <= 200 ? Math.round(bpm) : 120,
+            musicUrl: typeof obj.audio.musicUrl === "string" ? obj.audio.musicUrl.trim() : "",
+            typingUrl: typeof obj.audio.typingUrl === "string" ? obj.audio.typingUrl.trim() : "",
+          };
+          if (existingIdx >= 0) sounds[existingIdx] = entry;
+          else sounds.push(entry);
+          patch.savedSoundPacks = sounds.slice(-16);
+          patch.activeSoundPackId = id;
+          patch.soundPack = "custom";
+          if (entry.musicUrl) patch.customMusicUrl = entry.musicUrl;
+          if (entry.typingUrl) patch.customTypingUrl = entry.typingUrl;
+        }
         saveGlass(patch);
-        say(`已导入扩展包：${obj.name || file.name}`);
+        say(`已导入并本地持久化保存扩展包：${name}`);
       } catch (_) {
         say("导入失败：请提供合法的 JSON 或 W3C SVG 文件。");
       }
@@ -429,7 +462,7 @@ if (dlSamplePack) {
   });
 }
 if (clrCustomPack) {
-  clrCustomPack.addEventListener("click", () => saveGlass({ customPackJson: "", cursorStyle: "crystal" }));
+  clrCustomPack.addEventListener("click", () => saveGlass({ customPackJson: "", savedSkins: [], activeSkinId: "", savedSoundPacks: [], activeSoundPackId: "", cursorStyle: "crystal", soundPack: "groove" }));
 }
 
 renderGlass();

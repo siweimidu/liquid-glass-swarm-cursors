@@ -1817,6 +1817,13 @@
 .hm-slider-lbl input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.14);box-shadow:0 2px 7px rgba(10,132,255,.34),0 0 0 2px rgba(10,132,255,.18)}
 .hm-slider-lbl input[type=range]::-webkit-slider-thumb:active{transform:scale(1.04)}
 .hm-pack-note{font-size:11px;color:var(--lg-hud-muted);line-height:1.35;margin-top:-2px}
+.hm-saved-list{display:flex;flex-wrap:wrap;gap:6px;position:relative;z-index:1}
+.hm-saved-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px 4px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 11px/1.1 var(--lg-font)}
+.hm-saved-chip.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
+.hm-saved-chip button{all:unset;cursor:pointer;display:inline-flex;align-items:center;padding:1px 2px;opacity:.72}
+.hm-saved-chip button:hover{opacity:1}
+.hm-saved-chip .hm-del{margin-left:2px;font-size:12px;line-height:1;opacity:.55}
+.hm-saved-chip .hm-del:hover{opacity:1;color:#ef4444}
 .explain-world{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483000;pointer-events:none}
 .explain-world[hidden]{display:none}
 .explain-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
@@ -2031,7 +2038,7 @@
     </div>
     <div class="hm-row">
       <span class="hm-lbl">音频风格</span>
-      <div class="hm-pills">
+      <div class="hm-pills" data-list="pack">
         <button data-a="pack" data-v="groove">动感律动</button>
         <button data-a="pack" data-v="upstream">原版空灵</button>
         <button data-a="pack" data-v="lofi">Lo-Fi 夜晚</button>
@@ -2059,7 +2066,7 @@
     </div>
     <div class="hm-row">
       <span class="hm-lbl">光标外形</span>
-      <div class="hm-pills">
+      <div class="hm-pills" data-list="cstyle">
         <button data-a="cstyle" data-v="crystal">无色水晶</button>
         <button data-a="cstyle" data-v="classic-glass">经典黑玻</button>
         <button data-a="cstyle" data-v="vision">Vision</button>
@@ -2081,26 +2088,20 @@
     <div class="hm-row">
       <span class="hm-lbl">结构讲解</span>
       <div class="hm-pills">
-        <button data-a="explain" title="显示每个区块的真实 HTML 标签名、像素尺寸与字体信息">结构讲解模式</button>
-      </div>
-    </div>
-    <div class="hm-row">
-      <span class="hm-lbl">高级光学/声效</span>
-      <div class="hm-pills">
-        <button data-a="real-refract" title="真实采样游标与选框背后的页面像素进行透镜折射（默认关闭，较吃性能）">真实像素折射</button>
-        <button data-a="audio-react" title="用实时音频频谱驱动玻璃选框呼吸震动与节拍涟漪（默认关闭，较吃性能）">声驱涟漪</button>
+        <button data-a="explain" title="显示整页真实 HTML 标签结构">结构讲解模式</button>
       </div>
     </div>
     <div class="hm-row">
       <span class="hm-lbl">皮肤/音效包</span>
       <div class="hm-pills">
-        <button data-a="import-pack" title="导入符合官方标准 JSON Schema 或 W3C SVG 标准的游标/音效包">导入 JSON/SVG</button>
+        <button data-a="import-pack" title="导入符合官方标准 JSON Schema 或 W3C SVG 标准的游标/音效包，并持久化保存在本地">导入 JSON/SVG</button>
         <button data-a="sample-pack" title="下载标准 JSON 皮肤/音效包示例模板">示例模板</button>
-        <button data-a="clear-pack" title="清除已导入的自定义扩展包并恢复内置样式">恢复默认</button>
+        <button data-a="clear-pack" title="清除已保存的自定义皮肤/音效包并恢复内置样式">清空已存</button>
       </div>
       <input type="file" data-a="pack-file" accept=".json,.svg,application/json,image/svg+xml" hidden />
     </div>
-    <div class="hm-pack-note" data-a="pack-status">支持 W3C 标准 SVG 光标或官方 JSON 皮肤/音效包</div>
+    <div class="hm-saved-list" data-a="saved-packs"></div>
+    <div class="hm-pack-note" data-a="pack-status">导入的 SVG 光标皮肤与 JSON 音效包会自动持久化保存在本地数据中</div>
   </div>
 </div>
 <div class="hud notranslate" translate="no">
@@ -2133,9 +2134,6 @@
       this.fxCtx = this.fxCanvas.getContext("2d");
       this.explainLayer = $(".explain-layer");
       this.explainWorld = $(".explain-world");
-      this._refractBg = null;
-      this._lastAudioRippleAt = 0;
-      this._audioWaves = [];
       this.badges = $(".badges");
       this.rulers = $(".rulers");
       this._rulerTop = $(".ruler-top");
@@ -2167,7 +2165,14 @@
       const rgba = parseCssColor(pb.color);
       const lum = (0.2126 * rgba.r + 0.7152 * rgba.g + 0.0722 * rgba.b) / 255;
       this._pageDark = lum < 0.45;
-      this.applyGlassConfig(window.__swarmGlassConfig || {});
+      let initCfg = window.__swarmGlassConfig;
+      if (!initCfg) {
+        try {
+          const raw = localStorage.getItem("swarm_glass_config");
+          if (raw) initCfg = JSON.parse(raw);
+        } catch (_) {}
+      }
+      this.applyGlassConfig(initCfg || {});
       if (pb.image && pb.image !== "none") {
         this.bg.style.backgroundImage = pb.image;
         this.bg.style.backgroundSize = pb.size;
@@ -2194,11 +2199,7 @@
       }
       if (LG) {
         const cs = cfg.cursorStyle || "crystal";
-        let customSvg = "";
-        if (cs === "custom" && cfg.customPackJson && typeof LG.parseCustomPack === "function") {
-          const parsed = LG.parseCustomPack(cfg.customPackJson);
-          if (parsed && parsed.cursor && parsed.cursor.svg) customSvg = parsed.cursor.svg;
-        }
+        const customSvg = typeof LG.resolveCustomSvg === "function" ? LG.resolveCustomSvg(cfg) : "";
         if (
           typeof LG.createCursorAtlas === "function" &&
           (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs || (cs === "custom" && this.cursorAtlas.customSvg !== customSvg))
@@ -2283,8 +2284,9 @@
         }
       }
       const cs = (this.glassConfig && this.glassConfig.cursorStyle) || "crystal";
-      if (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs) {
-        if (LG && typeof LG.createCursorAtlas === "function") this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs);
+      const customSvg = LG && typeof LG.resolveCustomSvg === "function" ? LG.resolveCustomSvg(this.glassConfig) : "";
+      if (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs || (cs === "custom" && this.cursorAtlas.customSvg !== customSvg)) {
+        if (LG && typeof LG.createCursorAtlas === "function") this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs, customSvg);
       }
       this._rulerDirtyKey = "";
       this.g = this.env.geom();
@@ -2613,27 +2615,6 @@
       return node;
     }
 
-    setRefractSource(img, sx = 0, sy = 0) {
-      if (!img) {
-        this._refractBg = null;
-        return;
-      }
-      try {
-        const iw = img.width || img.naturalWidth || 0;
-        const ih = img.height || img.naturalHeight || 0;
-        if (!iw || !ih) return;
-        const maxW = 960;
-        const scale = iw > maxW ? maxW / iw : 1;
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(iw * scale));
-        c.height = Math.max(1, Math.round(ih * scale));
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        this._refractBg = { canvas: c, sx: Math.round(sx), sy: Math.round(sy), w: c.width, h: c.height };
-      } catch (_) {
-        this._refractBg = null;
-      }
-    }
-
     renderFxAndOverlays(E, dt) {
       const vp = E.vp;
       const W = this.W;
@@ -2831,55 +2812,7 @@
         }
       }
 
-      // 声驱涟漪：仅当用户主动开启 audioReactive（默认关闭）时由音频频谱/节拍实时驱动玻璃律动与多环声波涟漪
-      const wantAudioReact = !!(this.glassConfig && this.glassConfig.audioReactive);
-      const audioEnergy = wantAudioReact && E.sfx && typeof E.sfx.getEnergy === "function" ? E.sfx.getEnergy() : null;
-      const audioBoost = audioEnergy ? audioEnergy.level : 0;
-      const audioBass = audioEnergy ? (audioEnergy.bass || audioEnergy.level) : 0;
-      if (wantAudioReact && audioEnergy && audioEnergy.beat > 0.4) {
-        const nowMs = performance.now();
-        if (nowMs - (this._lastAudioRippleAt || 0) > 150) {
-          this._lastAudioRippleAt = nowMs;
-          const active = E.cursors.filter((c) => !c.leaving && c.task);
-          const targets = active.length ? active : E.cursors.filter((c) => !c.leaving);
-          const pickCount = Math.min(3, targets.length);
-          for (let k = 0; k < pickCount; k++) {
-            const c = targets[(k * 3 + Math.floor(nowMs / 160)) % targets.length];
-            const rx = X(c.x, c.sticky);
-            const ry = Y(c.y, c.sticky);
-            if (rx >= -40 && rx <= W + 40 && ry >= -40 && ry <= H + 40) {
-              this._audioWaves.push({ x: rx, y: ry, t: 0, maxR: 54 + audioBass * 42, power: 0.72 + audioBass * 0.28 });
-            }
-          }
-          if (!pickCount) {
-            const mx = E.mouse ? E.mouse.x : W * 0.5;
-            const my = E.mouse ? E.mouse.y : H * 0.5;
-            this._audioWaves.push({ x: mx, y: my, t: 0, maxR: 72 + audioBass * 44, power: 0.85 });
-          }
-          if (this._audioWaves.length > 28) this._audioWaves.splice(0, this._audioWaves.length - 28);
-        }
-      }
-
-      // 真实像素折射：仅当用户主动开启 realPixelRefraction（默认关闭）且采样帧与当前滚动位置严格匹配时启用，杜绝错位残影
-      const refObj = this._refractBg;
-      const refScrollMatch = !!(refObj && refObj.canvas && Math.abs(vp.sx - refObj.sx) < 10 && Math.abs(vp.sy - refObj.sy) < 10);
-      const wantRealRefract = !!(this.glassConfig && this.glassConfig.realPixelRefraction && refScrollMatch && W > 0 && H > 0);
-      const refBg = wantRealRefract ? refObj.canvas : null;
-      const refSx = refBg ? refBg.width / W : 0;
-      const refSy = refBg ? refBg.height / H : 0;
       const cScale = clamp(this.glassConfig && typeof this.glassConfig.cursorScale === "number" ? this.glassConfig.cursorScale : 1.2, 0.7, 2.0);
-
-      // 声驱涟漪：屏幕上下边缘极薄液态玻璃呼吸光带
-      if (ctx && wantAudioReact && audioBoost > 0.05) {
-        ctx.save();
-        const edgeA = clamp(audioBoost * 0.34, 0.04, 0.36);
-        const topG = ctx.createLinearGradient(0, 0, 0, 26);
-        topG.addColorStop(0, dark ? `rgba(125,211,252,${edgeA.toFixed(3)})` : `rgba(10,132,255,${(edgeA * 0.75).toFixed(3)})`);
-        topG.addColorStop(1, "rgba(10,132,255,0)");
-        ctx.fillStyle = topG;
-        ctx.fillRect(0, 0, W, 26);
-        ctx.restore();
-      }
 
       // 4. 全量 fxCanvas 批处理绘制多层苹果液态水晶玻璃选框与珍珠角点（0 DOM 选框节点操作，兼具高通透玻璃质感与极速帧率）
       if (ctx && boxes.length) {
@@ -2887,43 +2820,10 @@
         for (let i = 0; i < boxes.length; i++) {
           const bx = boxes[i];
           const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3.5, 13);
-          const pulsePad = wantAudioReact && audioBoost > 0.04 ? audioBoost * 7.5 : 0;
-          const x = bx.x - pulsePad * 0.5;
-          const y = bx.y - pulsePad * 0.5;
-          const w = bx.w + pulsePad;
-          const h = bx.h + pulsePad;
-
-          // 声驱涟漪外圈呼吸光晕
-          if (wantAudioReact && audioBoost > 0.08 && w > 12 && h > 10) {
-            ctx.save();
-            const auraPad = 3 + audioBass * 9;
-            ctx.beginPath();
-            if (typeof ctx.roundRect === "function") ctx.roundRect(x - auraPad, y - auraPad, w + auraPad * 2, h + auraPad * 2, rad + auraPad * 0.5);
-            else ctx.rect(x - auraPad, y - auraPad, w + auraPad * 2, h + auraPad * 2);
-            ctx.strokeStyle = dark
-              ? `rgba(125,211,252,${clamp(audioBass * 0.65, 0.12, 0.65).toFixed(3)})`
-              : `rgba(10,132,255,${clamp(audioBass * 0.52, 0.10, 0.52).toFixed(3)})`;
-            ctx.lineWidth = 1.6 + audioBass * 1.4;
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // 可选真实像素透镜折射（对前 3 个主选框采样背景真实像素并做 1.14× 凸透镜折射放大 + 棱镜边光）
-          if (refBg && i < 3 && w > 18 && h > 14) {
-            ctx.save();
-            ctx.beginPath();
-            if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, rad);
-            else ctx.rect(x, y, w, h);
-            ctx.clip();
-            const mag = 1.14;
-            const sw = (w / mag) * refSx;
-            const sh = (h / mag) * refSy;
-            const sx0 = clamp((x + w * 0.5) * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
-            const sy0 = clamp((y + h * 0.5) * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
-            ctx.globalAlpha = 0.94;
-            ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), x, y, w, h);
-            ctx.restore();
-          }
+          const x = bx.x;
+          const y = bx.y;
+          const w = bx.w;
+          const h = bx.h;
 
           // 对角半透液态玻璃主体填充
           const bodyGrad = ctx.createLinearGradient(x, y, x + w, y + h);
@@ -3091,106 +2991,6 @@
           }
           ctx.restore();
         }
-      }
-
-      // 6b. 声驱涟漪专属多环声波扩散 + 活跃游标律动呼吸环
-      if (ctx && (this._audioWaves.length || (wantAudioReact && audioBoost > 0.06))) {
-        ctx.save();
-        for (let i = this._audioWaves.length - 1; i >= 0; i--) {
-          const aw = this._audioWaves[i];
-          aw.t += dt;
-          if (aw.t >= 0.78) {
-            this._audioWaves.splice(i, 1);
-            continue;
-          }
-          const p = aw.t / 0.78;
-          const ease = 1 - Math.pow(1 - p, 3);
-          const rad = 8 + aw.maxR * ease;
-          const a = (1 - p) * (1 - p) * aw.power;
-          ctx.beginPath();
-          ctx.arc(aw.x, aw.y, rad, 0, Math.PI * 2);
-          ctx.strokeStyle = dark ? `rgba(125,211,252,${(a * 0.92).toFixed(3)})` : `rgba(10,132,255,${(a * 0.82).toFixed(3)})`;
-          ctx.lineWidth = 2.4 * (1 - p * 0.55);
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(aw.x, aw.y, Math.max(3, rad * 0.66), 0, Math.PI * 2);
-          ctx.strokeStyle = dark ? `rgba(255,255,255,${(a * 0.75).toFixed(3)})` : `rgba(255,255,255,${(a * 0.92).toFixed(3)})`;
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-        }
-        if (wantAudioReact && audioBoost > 0.08 && E.cursors.length) {
-          const haloR = (13 + audioBass * 14) * cScale;
-          let drawn = 0;
-          for (let i = 0; i < E.cursors.length && drawn < 12; i++) {
-            const c = E.cursors[i];
-            if (c.leaving) continue;
-            const cx = c.sticky ? c.x : c.x - vp.sx + vp.ox;
-            const cy = c.sticky ? c.y : c.y - vp.sy + vp.oy;
-            if (cx < -20 || cy < -20 || cx > W + 20 || cy > H + 20) continue;
-            ctx.beginPath();
-            ctx.arc(cx + 6 * cScale, cy + 7 * cScale, haloR, 0, Math.PI * 2);
-            ctx.strokeStyle = dark
-              ? `rgba(125,211,252,${clamp(audioBass * 0.55, 0.1, 0.55).toFixed(3)})`
-              : `rgba(10,132,255,${clamp(audioBass * 0.45, 0.08, 0.45).toFixed(3)})`;
-            ctx.lineWidth = 1.3;
-            ctx.stroke();
-            drawn++;
-          }
-        }
-        ctx.restore();
-      }
-
-      // 可选游标背后真实像素苹果级凸透镜玻璃折射（最多 16 个活跃游标，严格对齐当前滚动坐标，0 错位残影）
-      if (ctx && refBg && E.cursors.length) {
-        ctx.save();
-        let refDrawn = 0;
-        const lr = Math.round(18 * cScale);
-        const lOffX = 7 * cScale;
-        const lOffY = 8 * cScale;
-        for (let i = 0; i < E.cursors.length && refDrawn < 16; i++) {
-          const c = E.cursors[i];
-          if (c.leaving) continue;
-          const cx = c.sticky ? c.x : c.x - vp.sx + vp.ox;
-          const cy = c.sticky ? c.y : c.y - vp.sy + vp.oy;
-          if (cx < -lr || cy < -lr || cx > W + lr || cy > H + lr) continue;
-          const lx = cx + lOffX;
-          const ly = cy + lOffY;
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(lx, ly, lr, 0, Math.PI * 2);
-          ctx.clip();
-          // 1.36× 凸透镜真实像素折射放大（背景文字/线条透过玻璃游标清晰弯曲放大）
-          const mag = 1.36;
-          const sw = (lr * 2 / mag) * refSx;
-          const sh = (lr * 2 / mag) * refSy;
-          const sx0 = clamp(lx * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
-          const sy0 = clamp(ly * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
-          ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), lx - lr, ly - lr, lr * 2, lr * 2);
-          // 玻璃透镜穹顶微光与边缘折射阴影
-          const dome = ctx.createRadialGradient(lx - lr * 0.32, ly - lr * 0.34, lr * 0.1, lx, ly, lr);
-          dome.addColorStop(0, "rgba(255,255,255,0.34)");
-          dome.addColorStop(0.55, "rgba(255,255,255,0.02)");
-          dome.addColorStop(0.86, dark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.08)");
-          dome.addColorStop(1, "rgba(255,255,255,0.36)");
-          ctx.fillStyle = dome;
-          ctx.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
-          ctx.restore();
-          // 玻璃外缘高光圈 + 左上角月牙反光
-          ctx.beginPath();
-          ctx.arc(lx, ly, lr, 0, Math.PI * 2);
-          ctx.strokeStyle = dark ? "rgba(255,255,255,0.58)" : "rgba(15,23,42,0.22)";
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(lx, ly, lr - 1.5, -Math.PI * 0.85, -Math.PI * 0.28);
-          ctx.strokeStyle = "rgba(255,255,255,0.88)";
-          ctx.lineWidth = 1.6;
-          ctx.lineCap = "round";
-          ctx.stroke();
-          refDrawn++;
-        }
-        ctx.restore();
       }
 
       // 7. Canvas2D + Rust WASM 视口裁切矩阵批量高速绘制全部纯无色水晶玻璃游标（500 游标 < 0.6ms）
@@ -5085,29 +4885,6 @@
       buildLayer(layer, false);
     }
 
-    requestLiveRefractCapture() {
-      const cfg = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
-      if (!cfg.realPixelRefraction || this.dead || !this.view || this._capturingRefract) return;
-      if (typeof chrome === "undefined" || !chrome.runtime || typeof chrome.runtime.sendMessage !== "function") return;
-      this._capturingRefract = true;
-      const fx = this.view.fxCanvas;
-      const prevVis = fx ? fx.style.visibility : "";
-      const g = this.env.geom();
-      if (fx) fx.style.visibility = "hidden";
-      requestAnimationFrame(() => {
-        chrome.runtime.sendMessage({ type: "swarm:capture-viewport" }, (res) => {
-          if (fx) fx.style.visibility = prevVis;
-          this._capturingRefract = false;
-          if (this.dead || !this.view || !res || !res.ok || !res.dataUrl) return;
-          const img = new Image();
-          img.onload = () => {
-            if (!this.dead && this.view) this.view.setRefractSource(img, g.sx, g.sy);
-          };
-          img.src = res.dataUrl;
-        });
-      });
-    }
-
     applyCustomPackText(rawText, filename = "") {
       if (!LG || typeof LG.parseCustomPack !== "function") return false;
       const parsed = LG.parseCustomPack(rawText, filename);
@@ -5117,26 +4894,127 @@
         if (note) note.textContent = "导入失败：请提供合法的 W3C SVG 或标准 JSON 扩展包。";
         return false;
       }
-      const next = Object.assign({}, window.__swarmGlassConfig || {}, {
-        customPackJson: rawText,
-        ...(parsed.cursor ? { cursorStyle: "custom" } : {}),
-        ...(parsed.audio && parsed.audio.musicUrl ? { customMusicUrl: parsed.audio.musicUrl } : {}),
-        ...(parsed.audio && parsed.audio.typingUrl ? { customTypingUrl: parsed.audio.typingUrl } : {}),
-      });
+      const cur = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      const skins = Array.isArray(cur.savedSkins) ? [...cur.savedSkins] : [];
+      const sounds = Array.isArray(cur.savedSoundPacks) ? [...cur.savedSoundPacks] : [];
+      const patch = { customPackJson: rawText };
+      const savedLabels = [];
+      if (parsed.cursor && parsed.cursor.svg) {
+        const idx = skins.findIndex((s) => s.name === parsed.name);
+        const id = idx >= 0 ? skins[idx].id : `skin_${Date.now().toString(36)}`;
+        const entry = { id, name: parsed.name, svg: parsed.cursor.svg, hotspot: parsed.cursor.hotspot || [5, 4] };
+        if (idx >= 0) skins[idx] = entry;
+        else skins.push(entry);
+        patch.savedSkins = skins.slice(-16);
+        patch.activeSkinId = id;
+        patch.cursorStyle = "custom";
+        savedLabels.push(`皮肤「${parsed.name}」`);
+      }
+      if (parsed.audio) {
+        const idx = sounds.findIndex((p) => p.name === parsed.name);
+        const id = idx >= 0 ? sounds[idx].id : `snd_${Date.now().toString(36)}`;
+        const entry = {
+          id,
+          name: parsed.name,
+          bpm: parsed.audio.bpm || 120,
+          musicUrl: parsed.audio.musicUrl || "",
+          typingUrl: parsed.audio.typingUrl || "",
+        };
+        if (idx >= 0) sounds[idx] = entry;
+        else sounds.push(entry);
+        patch.savedSoundPacks = sounds.slice(-16);
+        patch.activeSoundPackId = id;
+        patch.soundPack = "custom";
+        patch.customMusicUrl = entry.musicUrl;
+        patch.customTypingUrl = entry.typingUrl;
+        savedLabels.push(`音效包「${parsed.name}」`);
+      }
+      const next = Object.assign({}, cur, patch);
       window.__swarmGlassConfig = next;
       if (this.view) this.view.applyGlassConfig(next);
       if (this.sfx && parsed.audio) {
+        this.sfx.setSoundPack("custom");
         if (this.sfx.engine && typeof this.sfx.engine.setCustomBpm === "function" && parsed.audio.bpm) {
           this.sfx.engine.setCustomBpm(parsed.audio.bpm);
         }
-        if (parsed.audio.musicUrl || parsed.audio.typingUrl) {
-          this.sfx.setCustomAudio({ customMusicUrl: parsed.audio.musicUrl || "", customTypingUrl: parsed.audio.typingUrl || "" });
-        }
+        this.sfx.setCustomAudio({ customMusicUrl: parsed.audio.musicUrl || "", customTypingUrl: parsed.audio.typingUrl || "" });
       }
       this._persistAudio();
       this.renderMenuUI();
-      if (note) note.textContent = `已导入扩展包：${parsed.name}`;
+      if (note) note.textContent = `已导入并本地持久保存：${savedLabels.join(" + ")}`;
       return true;
+    }
+
+    selectSavedSkin(id) {
+      const cur = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      const skins = Array.isArray(cur.savedSkins) ? cur.savedSkins : [];
+      const hit = skins.find((s) => s.id === id);
+      if (!hit) return;
+      const next = Object.assign({}, cur, { cursorStyle: "custom", activeSkinId: hit.id });
+      window.__swarmGlassConfig = next;
+      if (this.view) this.view.applyGlassConfig(next);
+      this._persistAudio();
+      this.renderMenuUI();
+    }
+
+    deleteSavedSkin(id) {
+      const cur = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      const skins = (Array.isArray(cur.savedSkins) ? cur.savedSkins : []).filter((s) => s.id !== id);
+      const removingActive = cur.activeSkinId === id;
+      const next = Object.assign({}, cur, {
+        savedSkins: skins,
+        activeSkinId: removingActive ? (skins[0] ? skins[0].id : "") : cur.activeSkinId,
+        cursorStyle: removingActive && !skins.length ? "crystal" : cur.cursorStyle,
+      });
+      window.__swarmGlassConfig = next;
+      if (this.view) this.view.applyGlassConfig(next);
+      this._persistAudio();
+      this.renderMenuUI();
+    }
+
+    selectSavedSoundPack(id) {
+      const cur = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      const sounds = Array.isArray(cur.savedSoundPacks) ? cur.savedSoundPacks : [];
+      const hit = sounds.find((p) => p.id === id);
+      if (!hit) return;
+      const next = Object.assign({}, cur, {
+        soundPack: "custom",
+        activeSoundPackId: hit.id,
+        customMusicUrl: hit.musicUrl || "",
+        customTypingUrl: hit.typingUrl || "",
+      });
+      window.__swarmGlassConfig = next;
+      if (this.view) this.view.applyGlassConfig(next);
+      if (this.sfx) {
+        this.sfx.setSoundPack("custom");
+        if (this.sfx.engine && typeof this.sfx.engine.setCustomBpm === "function" && hit.bpm) {
+          this.sfx.engine.setCustomBpm(hit.bpm);
+        }
+        this.sfx.setCustomAudio({ customMusicUrl: hit.musicUrl || "", customTypingUrl: hit.typingUrl || "" });
+        if (this.sfx.blocked) this.sfx.resume();
+      }
+      this._persistAudio();
+      this.renderMenuUI();
+    }
+
+    deleteSavedSoundPack(id) {
+      const cur = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      const sounds = (Array.isArray(cur.savedSoundPacks) ? cur.savedSoundPacks : []).filter((p) => p.id !== id);
+      const removingActive = cur.activeSoundPackId === id;
+      const next = Object.assign({}, cur, {
+        savedSoundPacks: sounds,
+        activeSoundPackId: removingActive ? "" : cur.activeSoundPackId,
+        soundPack: removingActive ? "groove" : cur.soundPack,
+        ...(removingActive ? { customMusicUrl: "", customTypingUrl: "" } : {}),
+      });
+      window.__swarmGlassConfig = next;
+      if (this.view) this.view.applyGlassConfig(next);
+      if (removingActive && this.sfx) {
+        this.sfx.setSoundPack("groove");
+        this.sfx.setCustomAudio({ customMusicUrl: "", customTypingUrl: "" });
+      }
+      this._persistAudio();
+      this.renderMenuUI();
     }
 
     downloadSamplePack() {
@@ -5169,10 +5047,36 @@
         b.classList.toggle("on", Number(b.dataset.v) === this.speedIx);
       });
       const pack = (this.sfx && this.sfx.soundPack) || cfg.soundPack || "groove";
+      const packList = hr.querySelector('[data-list="pack"]');
+      if (packList) {
+        packList.querySelectorAll('[data-a="saved-sound"]').forEach((n) => n.remove());
+        const savedSounds = Array.isArray(cfg.savedSoundPacks) ? cfg.savedSoundPacks : [];
+        for (const sp of savedSounds) {
+          const btn = document.createElement("button");
+          btn.dataset.a = "saved-sound";
+          btn.dataset.id = sp.id;
+          btn.textContent = sp.name;
+          btn.classList.toggle("on", pack === "custom" && cfg.activeSoundPackId === sp.id);
+          packList.appendChild(btn);
+        }
+      }
       hr.querySelectorAll('[data-a="pack"]').forEach((b) => {
         b.classList.toggle("on", b.dataset.v === pack);
       });
       const cs = cfg.cursorStyle || "crystal";
+      const csList = hr.querySelector('[data-list="cstyle"]');
+      if (csList) {
+        csList.querySelectorAll('[data-a="saved-skin"]').forEach((n) => n.remove());
+        const savedSkins = Array.isArray(cfg.savedSkins) ? cfg.savedSkins : [];
+        for (const sk of savedSkins) {
+          const btn = document.createElement("button");
+          btn.dataset.a = "saved-skin";
+          btn.dataset.id = sk.id;
+          btn.textContent = sk.name;
+          btn.classList.toggle("on", cs === "custom" && cfg.activeSkinId === sk.id);
+          csList.appendChild(btn);
+        }
+      }
       hr.querySelectorAll('[data-a="cstyle"]').forEach((b) => {
         b.classList.toggle("on", b.dataset.v === cs);
       });
@@ -5215,14 +5119,51 @@
       const rsBtn = hr.querySelector('[data-a="rec-scroll"]');
       if (rsBtn) rsBtn.classList.toggle("on", !!this.recordAutoScroll);
       hr.querySelectorAll('[data-a="explain"]').forEach((b) => b.classList.toggle("on", !!this.explainOn));
-      const rrBtn = hr.querySelector('[data-a="real-refract"]');
-      if (rrBtn) rrBtn.classList.toggle("on", !!cfg.realPixelRefraction);
-      const arBtn = hr.querySelector('[data-a="audio-react"]');
-      if (arBtn) arBtn.classList.toggle("on", !!cfg.audioReactive);
+      const savedWrap = hr.querySelector('[data-a="saved-packs"]');
       const note = hr.querySelector('[data-a="pack-status"]');
-      if (note && cfg.customPackJson && LG && typeof LG.parseCustomPack === "function") {
-        const p = LG.parseCustomPack(cfg.customPackJson);
-        if (p) note.textContent = `当前扩展包：${p.name}`;
+      const savedSkins = Array.isArray(cfg.savedSkins) ? cfg.savedSkins : [];
+      const savedSounds = Array.isArray(cfg.savedSoundPacks) ? cfg.savedSoundPacks : [];
+      if (savedWrap) {
+        savedWrap.textContent = "";
+        for (const sk of savedSkins) {
+          const chip = document.createElement("span");
+          chip.className = "hm-saved-chip" + (cs === "custom" && cfg.activeSkinId === sk.id ? " on" : "");
+          const sel = document.createElement("button");
+          sel.dataset.a = "saved-skin";
+          sel.dataset.id = sk.id;
+          sel.textContent = `皮肤 · ${sk.name}`;
+          const del = document.createElement("button");
+          del.className = "hm-del";
+          del.dataset.a = "del-skin";
+          del.dataset.id = sk.id;
+          del.title = "删除此已保存皮肤";
+          del.textContent = "×";
+          chip.append(sel, del);
+          savedWrap.appendChild(chip);
+        }
+        for (const sp of savedSounds) {
+          const chip = document.createElement("span");
+          chip.className = "hm-saved-chip" + (pack === "custom" && cfg.activeSoundPackId === sp.id ? " on" : "");
+          const sel = document.createElement("button");
+          sel.dataset.a = "saved-sound";
+          sel.dataset.id = sp.id;
+          sel.textContent = `音效 · ${sp.name}`;
+          const del = document.createElement("button");
+          del.className = "hm-del";
+          del.dataset.a = "del-sound";
+          del.dataset.id = sp.id;
+          del.title = "删除此已保存音效包";
+          del.textContent = "×";
+          chip.append(sel, del);
+          savedWrap.appendChild(chip);
+        }
+      }
+      if (note) {
+        if (savedSkins.length || savedSounds.length) {
+          note.textContent = `已本地持久保存：${savedSkins.length} 套皮肤 · ${savedSounds.length} 套音效包（重启浏览器仍保留）`;
+        } else {
+          note.textContent = "导入的 SVG 光标皮肤与 JSON 音效包会自动持久化保存在本地数据中";
+        }
       }
     }
 
@@ -5327,17 +5268,22 @@
       this.engine.speed = this.speeds[this.speedIx];
       this.sfx = new Sound(this.view.glassConfig);
       this.sfx.init();
-      this.engine.sfx = this.sfx;
-      // 预加载完整原页面截图供可选「真实像素折射」模式采样
-      const rawFullShot = window.__swarmFullShot || lastFullShot;
-      window.__swarmFullShot = null;
-      if (rawFullShot) {
-        lastFullShot = rawFullShot;
-        const g0 = this.env.geom();
-        const fi = new Image();
-        fi.onload = () => { if (!this.dead && this.view) this.view.setRefractSource(fi, g0.sx, g0.sy); };
-        fi.src = rawFullShot;
+      // 若持久化配置选中了已保存的自定义音效包，启动时自动应用其 BPM 与音源
+      const initCfg = this.view.glassConfig || {};
+      if (initCfg.soundPack === "custom" && Array.isArray(initCfg.savedSoundPacks) && initCfg.savedSoundPacks.length) {
+        const hitSp = initCfg.activeSoundPackId
+          ? initCfg.savedSoundPacks.find((p) => p.id === initCfg.activeSoundPackId)
+          : initCfg.savedSoundPacks[0];
+        if (hitSp) {
+          if (this.sfx.engine && typeof this.sfx.engine.setCustomBpm === "function" && hitSp.bpm) {
+            this.sfx.engine.setCustomBpm(hitSp.bpm);
+          }
+          if (hitSp.musicUrl || hitSp.typingUrl) {
+            this.sfx.setCustomAudio({ customMusicUrl: hitSp.musicUrl || "", customTypingUrl: hitSp.typingUrl || "" });
+          }
+        }
       }
+      this.engine.sfx = this.sfx;
       // 响应扩展图标右键「重构页面并录屏」指令
       const autoRec = window.__swarmAutoRecord || null;
       window.__swarmAutoRecord = null;
@@ -5445,10 +5391,6 @@
       on(scrollTarget, "scroll", () => {
         this.view._vpCache = null;
         if (!this.view.frozen) this.view.syncWorld();
-        if (this.view && this.view.glassConfig && this.view.glassConfig.realPixelRefraction) {
-          clearTimeout(this._refractScrollTimer);
-          this._refractScrollTimer = setTimeout(() => this.requestLiveRefractCapture(), 180);
-        }
       }, { passive: true });
       on(window, "resize", () => this.view.measure());
       on(window, "wheel", () => {
@@ -5738,36 +5680,40 @@
           this.recordAutoScroll = !this.recordAutoScroll;
           this._persistAudio();
           this.renderMenuUI();
-        } else if (a === "real-refract") {
-          const base = window.__swarmGlassConfig || {};
-          const onNow = !base.realPixelRefraction;
-          const next = Object.assign({}, base, { realPixelRefraction: onNow });
-          window.__swarmGlassConfig = next;
-          if (this.view) this.view.applyGlassConfig(next);
-          this._persistAudio();
-          this.renderMenuUI();
-          if (onNow) this.requestLiveRefractCapture();
-        } else if (a === "audio-react") {
-          const base = window.__swarmGlassConfig || {};
-          const next = Object.assign({}, base, { audioReactive: !base.audioReactive });
-          window.__swarmGlassConfig = next;
-          if (this.view) this.view.applyGlassConfig(next);
-          this._persistAudio();
-          this.renderMenuUI();
         } else if (a === "import-pack") {
           const pf = this.view.hudStage.querySelector('[data-a="pack-file"]');
           if (pf) pf.click();
         } else if (a === "sample-pack") {
           this.downloadSamplePack();
+        } else if (a === "saved-skin") {
+          this.selectSavedSkin(b.dataset.id);
+        } else if (a === "del-skin") {
+          this.deleteSavedSkin(b.dataset.id);
+        } else if (a === "saved-sound") {
+          this.selectSavedSoundPack(b.dataset.id);
+        } else if (a === "del-sound") {
+          this.deleteSavedSoundPack(b.dataset.id);
         } else if (a === "clear-pack") {
-          const base = window.__swarmGlassConfig || {};
-          const next = Object.assign({}, base, { customPackJson: "", cursorStyle: base.cursorStyle === "custom" ? "crystal" : base.cursorStyle });
+          const base = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, {
+            customPackJson: "",
+            savedSkins: [],
+            activeSkinId: "",
+            savedSoundPacks: [],
+            activeSoundPackId: "",
+            cursorStyle: base.cursorStyle === "custom" ? "crystal" : base.cursorStyle,
+            soundPack: base.soundPack === "custom" ? "groove" : base.soundPack,
+          });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
+          if (this.sfx && base.soundPack === "custom") {
+            this.sfx.setSoundPack("groove");
+            this.sfx.setCustomAudio({ customMusicUrl: "", customTypingUrl: "" });
+          }
           this._persistAudio();
           this.renderMenuUI();
           const note = this.view.hudStage.querySelector('[data-a="pack-status"]');
-          if (note) note.textContent = "已恢复默认内置游标与音效。";
+          if (note) note.textContent = "已清空本地保存的皮肤与音效包并恢复默认。";
         } else if (a === "tour") {
           this.tour = !this.tour;
           b.classList.toggle("on", this.tour);
@@ -5789,6 +5735,12 @@
           this.renderMenuUI();
         } else if (a === "pack") {
           const p = b.dataset.v || "groove";
+          const next = Object.assign({}, (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {}, {
+            soundPack: p,
+            activeSoundPackId: "",
+          });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
           if (this.sfx) {
             this.sfx.setSoundPack(p);
             if (this.sfx.blocked) this.sfx.resume();
@@ -5797,7 +5749,10 @@
           this.renderMenuUI();
         } else if (a === "cstyle") {
           const cs = b.dataset.v || "crystal";
-          const next = Object.assign({}, window.__swarmGlassConfig || {}, { cursorStyle: cs });
+          const next = Object.assign({}, (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {}, {
+            cursorStyle: cs,
+            activeSkinId: "",
+          });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
           this._persistAudio();
@@ -5821,7 +5776,7 @@
     }
 
     _persistAudio() {
-      const base = window.__swarmGlassConfig || {};
+      const base = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
       const cfg = Object.assign({}, base, {
         ripples: base.ripples !== false,
         skipIntro: !!base.skipIntro,
@@ -5833,14 +5788,19 @@
         recordShowHud: !!this.recordShowHud,
         recordAutoScroll: !!this.recordAutoScroll,
         cursorScale: typeof base.cursorScale === "number" ? base.cursorScale : 1.2,
-        realPixelRefraction: !!base.realPixelRefraction,
-        audioReactive: !!base.audioReactive,
         customPackJson: base.customPackJson || "",
+        savedSkins: Array.isArray(base.savedSkins) ? base.savedSkins : [],
+        activeSkinId: base.activeSkinId || "",
+        savedSoundPacks: Array.isArray(base.savedSoundPacks) ? base.savedSoundPacks : [],
+        activeSoundPackId: base.activeSoundPackId || "",
       });
       window.__swarmGlassConfig = cfg;
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
         chrome.storage.local.set({ glassConfig: cfg }).catch(() => {});
       }
+      try {
+        localStorage.setItem("swarm_glass_config", JSON.stringify(cfg));
+      } catch (_) {}
     }
 
     renderRecBtn() {
@@ -6183,9 +6143,6 @@
       this.tour = false;
       this.renderMenuUI();
       if (this.explainOn) this.renderExplainOverlay();
-      if (this.view && this.view.glassConfig && this.view.glassConfig.realPixelRefraction) {
-        setTimeout(() => this.requestLiveRefractCapture(), 120);
-      }
       if (this.recording && this.recState && this.recState.autoStopOnComplete) {
         setTimeout(() => {
           if (!this.dead && this.recording) this.stopRecording();
@@ -6273,7 +6230,6 @@
 
   let app = null;
   let lastShot = null;
-  let lastFullShot = null;
   let liveCanvasStreams = [];
 
   function start() {

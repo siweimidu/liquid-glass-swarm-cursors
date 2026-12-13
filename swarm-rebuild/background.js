@@ -86,9 +86,11 @@ async function run(tab, { auto, documentId, stopOnly, autoRecord = false }) {
       customTypingUrl: "",
       recordShowHud: false,
       recordAutoScroll: true,
-      realPixelRefraction: false,
-      audioReactive: false,
       customPackJson: "",
+      savedSkins: [],
+      activeSkinId: "",
+      savedSoundPacks: [],
+      activeSoundPackId: "",
       ...(glassConfig || {}),
     };
     const [probe] = await chrome.scripting.executeScript({
@@ -112,36 +114,22 @@ async function run(tab, { auto, documentId, stopOnly, autoRecord = false }) {
     if ((auto && running) || (stopOnly && !running)) return;
     // Without a click, Chrome only allows the screenshot with <all_urls> (every-site mode).
     const mayShoot = !auto || (await chrome.permissions.contains({ origins: ["<all_urls>"] }));
-    const wantRefractShot = !!mergedCfg.realPixelRefraction;
-    if (!running && (media || wantRefractShot) && mayShoot && (await isShowing(tab))) {
+    if (!running && media && mayShoot && (await isShowing(tab))) {
       try {
-        if (wantRefractShot) {
-          // 真实像素折射需要完整页面原像素截图
-          const fullShot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-          if (await isShowing(tab)) {
-            await chrome.scripting.executeScript({
-              target,
-              func: (s) => { window.__swarmFullShot = s; },
-              args: [fullShot],
-            });
-          }
-        }
-        if (media) {
-          await chrome.scripting.insertCSS({ target, css: MEDIA_ONLY_CSS });
-          hidden = true;
-          await sleep(90);
-          if (!(await isShowing(tab))) throw new Error("tab no longer on screen");
-          const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-          if (!(await isShowing(tab))) throw new Error("tab left the screen during capture");
-          await chrome.scripting.executeScript({
-            target,
-            func: (s) => {
-              window.__swarmShot = s;
-              window.__swarmHidden = true;
-            },
-            args: [shot],
-          });
-        }
+        await chrome.scripting.insertCSS({ target, css: MEDIA_ONLY_CSS });
+        hidden = true;
+        await sleep(90);
+        if (!(await isShowing(tab))) throw new Error("tab no longer on screen");
+        const shot = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+        if (!(await isShowing(tab))) throw new Error("tab left the screen during capture");
+        await chrome.scripting.executeScript({
+          target,
+          func: (s) => {
+            window.__swarmShot = s;
+            window.__swarmHidden = true;
+          },
+          args: [shot],
+        });
       } catch (_) {
         // no screenshot: those regions fall back to placeholders
         if (hidden) {
@@ -216,14 +204,6 @@ if (chrome.contextMenus && chrome.contextMenus.onClicked) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "swarm:ensure-audio") {
     ensureOffscreenAudio().then((ok) => reply(ok));
-    return true;
-  }
-  // 真实像素折射：按当前滚动视口实时截取页面原像素（带防抖）
-  if (msg && msg.type === "swarm:capture-viewport" && sender.tab) {
-    isShowing(sender.tab)
-      .then((ok) => (ok ? chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "jpeg", quality: 82 }) : null))
-      .then((dataUrl) => reply({ ok: !!dataUrl, dataUrl: dataUrl || "" }))
-      .catch(() => reply({ ok: false, dataUrl: "" }));
     return true;
   }
   // The swarm asks us to restore the page once its own canvas fully covers it.
