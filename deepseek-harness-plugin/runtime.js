@@ -688,6 +688,7 @@
     cursorMax: 32,            // 游标数量上限（cursorMin..120）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
+    cursorScale: 1.2,         // 游标显示缩放倍率 (0.7..2.0，默认 1.2× 更清晰)
     soundPack: "groove",      // "groove" | "upstream" | "lofi" | "custom"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
     typingVol: 0.95,          // 打字与点击音效音量 (0..1)
@@ -837,6 +838,10 @@
     const cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
     const skipIntro = typeof src.skipIntro === "boolean" ? src.skipIntro : DEFAULT_CONFIG.skipIntro;
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
+    const cursorScale =
+      typeof src.cursorScale === "number" && !Number.isNaN(src.cursorScale)
+        ? Math.max(0.7, Math.min(2.0, Math.round(src.cursorScale * 20) / 20))
+        : DEFAULT_CONFIG.cursorScale;
     const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
     const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
     const typingVol = typeof src.typingVol === "number" && !Number.isNaN(src.typingVol) ? Math.max(0, Math.min(1, src.typingVol)) : DEFAULT_CONFIG.typingVol;
@@ -866,6 +871,7 @@
       cursorMax,
       skipIntro,
       cursorStyle,
+      cursorScale,
       soundPack,
       musicVol,
       typingVol,
@@ -3345,8 +3351,10 @@
       const box = conv(r, ctx.layer);
       if (!inDoc(box, ctx.layer)) return;
       box.w += 2;
+      const runTag = (run[0] && run[0].nodeType === 1 && run[0].localName) || el.localName || "span";
+      const runFont = (cs.fontFamily || "").split(",")[0].replace(/["']/g, "").trim().slice(0, 22);
       textItem(
-        { ...box, layer: ctx.layer, key: ctx.key(), op: ctx.op, clip: clipFor(r, ctx.clip, ctx.layer), parentBox: ctx.boxItem, blend: ctx.blend || "" },
+        { ...box, layer: ctx.layer, key: ctx.key(), op: ctx.op, clip: clipFor(r, ctx.clip, ctx.layer), parentBox: ctx.boxItem, blend: ctx.blend || "", meta: { tag: runTag, w: Math.round(box.w), h: Math.round(box.h), font: runFont, fs: Math.round(parseFloat(cs.fontSize) || 14) } },
         root,
         { ...box },
         cs,
@@ -3718,6 +3726,7 @@
           kind: "image", ...b, media: s, frame: "", radius: "0px", shadow: "", bg: "",
           draw: null, styled: false, layer: ctx.layer, key, op: ctx.op, clip: null,
           parentBox: ctx.boxItem, sig: type + on,
+          meta: { tag: el.localName || "input", w: Math.round(b.w), h: Math.round(b.h), font: "", fs: 0 },
         });
         return;
       }
@@ -4427,10 +4436,10 @@
 .hud-unhide:hover{background:var(--lg-hud-btn-hover)}
 .hud-unhide.visible{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .hud button.more-btn{padding:7px 11px;font-weight:700;letter-spacing:.06em}
-.hud-menu{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(410px,calc(100vw - 24px));max-height:min(420px,62vh);overflow-y:auto;padding:12px 14px;border-radius:20px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);color:var(--lg-hud-fg);box-shadow:var(--lg-hud-shadow);font:500 12px/1.2 var(--lg-font);pointer-events:auto;z-index:6;display:flex;flex-direction:column;gap:9px;box-sizing:border-box}
+.hud-menu{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(436px,calc(100vw - 24px));max-height:min(470px,68vh);overflow-y:auto;padding:14px 16px;border-radius:22px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);color:var(--lg-hud-fg);box-shadow:var(--lg-hud-shadow);font:500 12px/1.2 var(--lg-font);pointer-events:auto;z-index:6;display:flex;flex-direction:column;gap:11px;box-sizing:border-box}
 .hud-menu[hidden]{display:none}
 .hud-menu::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-.hm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.hm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
 .hm-lbl{font-size:11.5px;font-weight:600;color:var(--lg-hud-muted);white-space:nowrap}
 .hm-pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .hm-pills button{all:unset;cursor:pointer;padding:6px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 11.5px/1 var(--lg-font);transition:background .16s ease,color .16s ease,transform .12s ease;display:inline-flex;align-items:center;gap:5px}
@@ -4439,23 +4448,29 @@
 .hm-pills button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
 .hm-pills button.off{color:var(--lg-hud-muted);opacity:.6}
 .hm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:999px;background:var(--lg-hud-btn);position:relative;z-index:1}
-.hm-tabs button{all:unset;cursor:pointer;text-align:center;padding:5px 10px;border-radius:999px;font:600 11.5px/1 var(--lg-font);color:var(--lg-hud-muted);transition:background .16s ease,color .16s ease}
+.hm-tabs button{all:unset;cursor:pointer;text-align:center;padding:6px 10px;border-radius:999px;font:600 11.5px/1 var(--lg-font);color:var(--lg-hud-muted);transition:background .16s ease,color .16s ease}
 .hm-tabs button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim)}
-.hm-pane{display:flex;flex-direction:column;gap:9px;position:relative;z-index:1}
+.hm-pane{display:flex;flex-direction:column;gap:11px;position:relative;z-index:1}
 .hm-pane[hidden]{display:none}
-.hm-sliders{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;align-items:start}
-.hm-slider-lbl{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;font-size:11.5px;color:var(--lg-hud-muted)}
+.hm-card{display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:15px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);position:relative;z-index:1}
+.hm-sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;width:100%;align-items:center}
+.hm-sliders.hm-single{grid-template-columns:1fr}
+.hm-slider-lbl{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;font-size:11.5px;color:var(--lg-hud-muted)}
 .hm-sl-head{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
-.hm-sl-head b{color:var(--lg-hud-fg);font-variant-numeric:tabular-nums;font-weight:600;min-width:28px;text-align:right}
-.hm-slider-lbl input[type=range]{width:100%;margin:0;accent-color:var(--lg-accent);height:4px;cursor:pointer}
+.hm-sl-head b{color:var(--lg-hud-fg);font-variant-numeric:tabular-nums;font-weight:600;font-size:11.5px;min-width:34px;text-align:right;padding:1px 6px;border-radius:999px;background:var(--lg-hud-btn)}
+.hm-slider-lbl input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;margin:0;border-radius:999px;background:linear-gradient(90deg,var(--lg-accent) 0%,var(--lg-accent) var(--pct,50%),rgba(120,120,128,.24) var(--pct,50%),rgba(120,120,128,.24) 100%);outline:none;cursor:pointer;transition:filter .15s ease}
+.hm-slider-lbl input[type=range]:hover{filter:brightness(1.06)}
+.hm-slider-lbl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:1px solid rgba(15,23,42,.12);box-shadow:0 1.5px 5px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.95);cursor:pointer;transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .14s ease}
+.hm-slider-lbl input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.14);box-shadow:0 2px 7px rgba(10,132,255,.34),0 0 0 2px rgba(10,132,255,.18)}
+.hm-slider-lbl input[type=range]::-webkit-slider-thumb:active{transform:scale(1.04)}
 .hm-pack-note{font-size:11px;color:var(--lg-hud-muted);line-height:1.35;margin-top:-2px}
+.explain-world{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483000;pointer-events:none}
+.explain-world[hidden]{display:none}
 .explain-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .explain-layer[hidden]{display:none}
-.ex-box{position:absolute;border-radius:10px;border:1.25px solid rgba(10,132,255,.68);background:rgba(10,132,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32);pointer-events:auto;transition:background .15s ease,border-color .15s ease}
-.ex-box:hover{background:rgba(10,132,255,.16);border-color:rgba(10,132,255,.95);z-index:2}
-.ex-tag{position:absolute;left:4px;top:4px;max-width:calc(100% - 8px);padding:3px 8px;border-radius:999px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);color:var(--lg-hud-fg);border:1px solid rgba(10,132,255,.38);box-shadow:0 3px 10px rgba(0,0,0,.16);font:600 10.5px/1.2 var(--lg-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ex-tag em{font-style:normal;color:var(--lg-accent);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 2px}
-.ex-tag small{font-weight:500;color:var(--lg-hud-muted);margin-left:4px}
+.ex-box{position:absolute;border-radius:8px;border:1px solid rgba(10,132,255,.52);background:rgba(10,132,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);pointer-events:auto;box-sizing:border-box;transition:background .14s ease,border-color .14s ease}
+.ex-box:hover{background:rgba(10,132,255,.15);border-color:rgba(10,132,255,.95);z-index:20}
+.ex-tag{position:absolute;left:2px;top:2px;padding:1.5px 6px;border-radius:999px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(10px) saturate(180%);backdrop-filter:blur(10px) saturate(180%);color:var(--lg-accent);border:1px solid rgba(10,132,255,.42);box-shadow:0 2px 6px rgba(0,0,0,.14);font:600 10px/1.25 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;pointer-events:none}
 @media (max-width:720px){
   .hud{bottom:max(12px,env(safe-area-inset-bottom,12px));gap:5px;padding:6px 8px 6px 11px;font-size:11.5px;max-width:calc(100vw - 16px)}
   .hud .bar,.hud .dots{display:none}
@@ -4621,7 +4636,7 @@
 <div class="stage">
 <div class="bg"></div>
 <div class="layer under"></div>
-<div class="port"><div class="world"></div></div>
+<div class="port"><div class="world"><div class="explain-world notranslate" translate="no" hidden></div></div></div>
 <div class="layer over"></div>
 <div class="intro"></div>
 <div class="selections"></div>
@@ -4676,13 +4691,18 @@
         <button data-a="typing" class="snd"></button>
       </div>
     </div>
-    <div class="hm-row hm-sliders">
-      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>音乐音量</span><b data-a="mvol-val">85%</b></span><input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
-      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>打字音量</span><b data-a="tvol-val">95%</b></span><input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
-    </div>
-    <div class="hm-row hm-sliders">
-      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最少游标</span><b data-a="cmin-val">4</b></span><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
-      <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最多游标</span><b data-a="cmax-val">32</b></span><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
+    <div class="hm-card">
+      <div class="hm-sliders">
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>音乐音量</span><b data-a="mvol-val">85%</b></span><input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>打字音量</span><b data-a="tvol-val">95%</b></span><input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
+      </div>
+      <div class="hm-sliders">
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最少游标</span><b data-a="cmin-val">4</b></span><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最多游标</span><b data-a="cmax-val">32</b></span><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
+      </div>
+      <div class="hm-sliders hm-single">
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>光标大小</span><b data-a="cscale-val">1.2×</b></span><input type="range" min="70" max="200" step="5" data-a="cscale" value="120" /></label>
+      </div>
     </div>
     <div class="hm-row">
       <span class="hm-lbl">光标外形</span>
@@ -4735,9 +4755,9 @@
   <div class="txt"><span class="status">正在扫描页面…</span></div>
   <div class="bar"><i></i></div>
   <button data-a="tour" title="重塑时自动向下滚动页面">滚动</button>
+  <button data-a="replay" title="立即重新开始液态玻璃重塑">重构</button>
   <button data-a="rec" class="rec-btn" title="开始/停止录制高清视频 (R)"><i class="rdot"></i><span>录制</span></button>
-  <button data-a="explain" hidden title="一键显示页面真实 HTML 标签、尺寸与字体结构">结构讲解</button>
-  <button data-a="replay" hidden title="重新开始液态玻璃重塑">重播</button>
+  <button data-a="explain" hidden title="一键显示整页真实 HTML 标签结构">结构讲解</button>
   <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
   <button data-a="more" class="more-btn" title="展开音效、光标外形、倍速与高级设置">⋯</button>
   <button data-a="close" class="x" title="退出 (Esc)">✕</button>
@@ -4759,8 +4779,10 @@
       this.fxCanvas = $(".fx-canvas");
       this.fxCtx = this.fxCanvas.getContext("2d");
       this.explainLayer = $(".explain-layer");
+      this.explainWorld = $(".explain-world");
       this._refractBg = null;
       this._lastAudioRippleAt = 0;
+      this._audioWaves = [];
       this.badges = $(".badges");
       this.rulers = $(".rulers");
       this._rulerTop = $(".ruler-top");
@@ -5238,7 +5260,7 @@
       return node;
     }
 
-    setRefractSource(img) {
+    setRefractSource(img, sx = 0, sy = 0) {
       if (!img) {
         this._refractBg = null;
         return;
@@ -5247,13 +5269,13 @@
         const iw = img.width || img.naturalWidth || 0;
         const ih = img.height || img.naturalHeight || 0;
         if (!iw || !ih) return;
-        const maxW = 640;
+        const maxW = 960;
         const scale = iw > maxW ? maxW / iw : 1;
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(iw * scale));
         c.height = Math.max(1, Math.round(ih * scale));
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        this._refractBg = c;
+        this._refractBg = { canvas: c, sx: Math.round(sx), sy: Math.round(sy), w: c.width, h: c.height };
       } catch (_) {
         this._refractBg = null;
       }
@@ -5456,28 +5478,55 @@
         }
       }
 
-      // 声驱涟漪：仅当用户主动开启 audioReactive（默认关闭）时采样音频频谱能量
+      // 声驱涟漪：仅当用户主动开启 audioReactive（默认关闭）时由音频频谱/节拍实时驱动玻璃律动与多环声波涟漪
       const wantAudioReact = !!(this.glassConfig && this.glassConfig.audioReactive);
       const audioEnergy = wantAudioReact && E.sfx && typeof E.sfx.getEnergy === "function" ? E.sfx.getEnergy() : null;
       const audioBoost = audioEnergy ? audioEnergy.level : 0;
-      if (wantAudioReact && audioEnergy && audioEnergy.beat > 0.52) {
+      const audioBass = audioEnergy ? (audioEnergy.bass || audioEnergy.level) : 0;
+      if (wantAudioReact && audioEnergy && audioEnergy.beat > 0.4) {
         const nowMs = performance.now();
-        if (nowMs - (this._lastAudioRippleAt || 0) > 220) {
+        if (nowMs - (this._lastAudioRippleAt || 0) > 150) {
           this._lastAudioRippleAt = nowMs;
-          const focus = E.cursors.find((c) => !c.leaving && c.task) || E.cursors[0];
-          if (focus) {
-            const rx = X(focus.x, focus.sticky);
-            const ry = Y(focus.y, focus.sticky);
-            this.emitRipple(rx, ry);
+          const active = E.cursors.filter((c) => !c.leaving && c.task);
+          const targets = active.length ? active : E.cursors.filter((c) => !c.leaving);
+          const pickCount = Math.min(3, targets.length);
+          for (let k = 0; k < pickCount; k++) {
+            const c = targets[(k * 3 + Math.floor(nowMs / 160)) % targets.length];
+            const rx = X(c.x, c.sticky);
+            const ry = Y(c.y, c.sticky);
+            if (rx >= -40 && rx <= W + 40 && ry >= -40 && ry <= H + 40) {
+              this._audioWaves.push({ x: rx, y: ry, t: 0, maxR: 54 + audioBass * 42, power: 0.72 + audioBass * 0.28 });
+            }
           }
+          if (!pickCount) {
+            const mx = E.mouse ? E.mouse.x : W * 0.5;
+            const my = E.mouse ? E.mouse.y : H * 0.5;
+            this._audioWaves.push({ x: mx, y: my, t: 0, maxR: 72 + audioBass * 44, power: 0.85 });
+          }
+          if (this._audioWaves.length > 28) this._audioWaves.splice(0, this._audioWaves.length - 28);
         }
       }
 
-      // 真实像素折射：仅当用户主动开启 realPixelRefraction（默认关闭）且持有预采样画布时启用
-      const wantRealRefract = !!(this.glassConfig && this.glassConfig.realPixelRefraction && this._refractBg && W > 0 && H > 0);
-      const refBg = wantRealRefract ? this._refractBg : null;
+      // 真实像素折射：仅当用户主动开启 realPixelRefraction（默认关闭）且采样帧与当前滚动位置严格匹配时启用，杜绝错位残影
+      const refObj = this._refractBg;
+      const refScrollMatch = !!(refObj && refObj.canvas && Math.abs(vp.sx - refObj.sx) < 10 && Math.abs(vp.sy - refObj.sy) < 10);
+      const wantRealRefract = !!(this.glassConfig && this.glassConfig.realPixelRefraction && refScrollMatch && W > 0 && H > 0);
+      const refBg = wantRealRefract ? refObj.canvas : null;
       const refSx = refBg ? refBg.width / W : 0;
       const refSy = refBg ? refBg.height / H : 0;
+      const cScale = clamp(this.glassConfig && typeof this.glassConfig.cursorScale === "number" ? this.glassConfig.cursorScale : 1.2, 0.7, 2.0);
+
+      // 声驱涟漪：屏幕上下边缘极薄液态玻璃呼吸光带
+      if (ctx && wantAudioReact && audioBoost > 0.05) {
+        ctx.save();
+        const edgeA = clamp(audioBoost * 0.34, 0.04, 0.36);
+        const topG = ctx.createLinearGradient(0, 0, 0, 26);
+        topG.addColorStop(0, dark ? `rgba(125,211,252,${edgeA.toFixed(3)})` : `rgba(10,132,255,${(edgeA * 0.75).toFixed(3)})`);
+        topG.addColorStop(1, "rgba(10,132,255,0)");
+        ctx.fillStyle = topG;
+        ctx.fillRect(0, 0, W, 26);
+        ctx.restore();
+      }
 
       // 4. 全量 fxCanvas 批处理绘制多层苹果液态水晶玻璃选框与珍珠角点（0 DOM 选框节点操作，兼具高通透玻璃质感与极速帧率）
       if (ctx && boxes.length) {
@@ -5485,29 +5534,41 @@
         for (let i = 0; i < boxes.length; i++) {
           const bx = boxes[i];
           const rad = clamp(Math.min(bx.w, bx.h) * 0.16, 3.5, 13);
-          const pulsePad = audioBoost > 0.04 ? audioBoost * 2.2 : 0;
+          const pulsePad = wantAudioReact && audioBoost > 0.04 ? audioBoost * 7.5 : 0;
           const x = bx.x - pulsePad * 0.5;
           const y = bx.y - pulsePad * 0.5;
           const w = bx.w + pulsePad;
           const h = bx.h + pulsePad;
 
-          // 可选真实像素透镜折射（仅对前 2 个主选框采样背景真实像素并做 1.08× 径向折射放大 + 边缘微色散）
-          if (refBg && i < 2 && w > 18 && h > 14) {
+          // 声驱涟漪外圈呼吸光晕
+          if (wantAudioReact && audioBoost > 0.08 && w > 12 && h > 10) {
+            ctx.save();
+            const auraPad = 3 + audioBass * 9;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === "function") ctx.roundRect(x - auraPad, y - auraPad, w + auraPad * 2, h + auraPad * 2, rad + auraPad * 0.5);
+            else ctx.rect(x - auraPad, y - auraPad, w + auraPad * 2, h + auraPad * 2);
+            ctx.strokeStyle = dark
+              ? `rgba(125,211,252,${clamp(audioBass * 0.65, 0.12, 0.65).toFixed(3)})`
+              : `rgba(10,132,255,${clamp(audioBass * 0.52, 0.10, 0.52).toFixed(3)})`;
+            ctx.lineWidth = 1.6 + audioBass * 1.4;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 可选真实像素透镜折射（对前 3 个主选框采样背景真实像素并做 1.14× 凸透镜折射放大 + 棱镜边光）
+          if (refBg && i < 3 && w > 18 && h > 14) {
             ctx.save();
             ctx.beginPath();
             if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, rad);
             else ctx.rect(x, y, w, h);
             ctx.clip();
-            const mag = 1.08;
+            const mag = 1.14;
             const sw = (w / mag) * refSx;
             const sh = (h / mag) * refSy;
             const sx0 = clamp((x + w * 0.5) * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
             const sy0 = clamp((y + h * 0.5) * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
-            ctx.globalAlpha = 0.88;
+            ctx.globalAlpha = 0.94;
             ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), x, y, w, h);
-            ctx.globalCompositeOperation = "screen";
-            ctx.globalAlpha = 0.14;
-            ctx.drawImage(refBg, Math.max(0, sx0 - 1.5), sy0, Math.max(1, sw), Math.max(1, sh), x, y, w, h);
             ctx.restore();
           }
 
@@ -5679,27 +5740,101 @@
         }
       }
 
-      // 可选游标背后真实像素微小玻璃透镜折射（最多 12 个活跃游标，确保高性能降档）
+      // 6b. 声驱涟漪专属多环声波扩散 + 活跃游标律动呼吸环
+      if (ctx && (this._audioWaves.length || (wantAudioReact && audioBoost > 0.06))) {
+        ctx.save();
+        for (let i = this._audioWaves.length - 1; i >= 0; i--) {
+          const aw = this._audioWaves[i];
+          aw.t += dt;
+          if (aw.t >= 0.78) {
+            this._audioWaves.splice(i, 1);
+            continue;
+          }
+          const p = aw.t / 0.78;
+          const ease = 1 - Math.pow(1 - p, 3);
+          const rad = 8 + aw.maxR * ease;
+          const a = (1 - p) * (1 - p) * aw.power;
+          ctx.beginPath();
+          ctx.arc(aw.x, aw.y, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = dark ? `rgba(125,211,252,${(a * 0.92).toFixed(3)})` : `rgba(10,132,255,${(a * 0.82).toFixed(3)})`;
+          ctx.lineWidth = 2.4 * (1 - p * 0.55);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(aw.x, aw.y, Math.max(3, rad * 0.66), 0, Math.PI * 2);
+          ctx.strokeStyle = dark ? `rgba(255,255,255,${(a * 0.75).toFixed(3)})` : `rgba(255,255,255,${(a * 0.92).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        if (wantAudioReact && audioBoost > 0.08 && E.cursors.length) {
+          const haloR = (13 + audioBass * 14) * cScale;
+          let drawn = 0;
+          for (let i = 0; i < E.cursors.length && drawn < 12; i++) {
+            const c = E.cursors[i];
+            if (c.leaving) continue;
+            const cx = c.sticky ? c.x : c.x - vp.sx + vp.ox;
+            const cy = c.sticky ? c.y : c.y - vp.sy + vp.oy;
+            if (cx < -20 || cy < -20 || cx > W + 20 || cy > H + 20) continue;
+            ctx.beginPath();
+            ctx.arc(cx + 6 * cScale, cy + 7 * cScale, haloR, 0, Math.PI * 2);
+            ctx.strokeStyle = dark
+              ? `rgba(125,211,252,${clamp(audioBass * 0.55, 0.1, 0.55).toFixed(3)})`
+              : `rgba(10,132,255,${clamp(audioBass * 0.45, 0.08, 0.45).toFixed(3)})`;
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+            drawn++;
+          }
+        }
+        ctx.restore();
+      }
+
+      // 可选游标背后真实像素苹果级凸透镜玻璃折射（最多 16 个活跃游标，严格对齐当前滚动坐标，0 错位残影）
       if (ctx && refBg && E.cursors.length) {
         ctx.save();
         let refDrawn = 0;
-        for (let i = 0; i < E.cursors.length && refDrawn < 12; i++) {
+        const lr = Math.round(18 * cScale);
+        const lOffX = 7 * cScale;
+        const lOffY = 8 * cScale;
+        for (let i = 0; i < E.cursors.length && refDrawn < 16; i++) {
           const c = E.cursors[i];
+          if (c.leaving) continue;
           const cx = c.sticky ? c.x : c.x - vp.sx + vp.ox;
           const cy = c.sticky ? c.y : c.y - vp.sy + vp.oy;
-          if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
-          const lr = 11;
+          if (cx < -lr || cy < -lr || cx > W + lr || cy > H + lr) continue;
+          const lx = cx + lOffX;
+          const ly = cy + lOffY;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(cx + 6, cy + 7, lr, 0, Math.PI * 2);
+          ctx.arc(lx, ly, lr, 0, Math.PI * 2);
           ctx.clip();
-          const sw = (lr * 2 / 1.18) * refSx;
-          const sh = (lr * 2 / 1.18) * refSy;
-          const sx0 = clamp((cx + 6) * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
-          const sy0 = clamp((cy + 7) * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
-          ctx.globalAlpha = 0.72;
-          ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), cx + 6 - lr, cy + 7 - lr, lr * 2, lr * 2);
+          // 1.36× 凸透镜真实像素折射放大（背景文字/线条透过玻璃游标清晰弯曲放大）
+          const mag = 1.36;
+          const sw = (lr * 2 / mag) * refSx;
+          const sh = (lr * 2 / mag) * refSy;
+          const sx0 = clamp(lx * refSx - sw * 0.5, 0, Math.max(0, refBg.width - sw));
+          const sy0 = clamp(ly * refSy - sh * 0.5, 0, Math.max(0, refBg.height - sh));
+          ctx.drawImage(refBg, sx0, sy0, Math.max(1, sw), Math.max(1, sh), lx - lr, ly - lr, lr * 2, lr * 2);
+          // 玻璃透镜穹顶微光与边缘折射阴影
+          const dome = ctx.createRadialGradient(lx - lr * 0.32, ly - lr * 0.34, lr * 0.1, lx, ly, lr);
+          dome.addColorStop(0, "rgba(255,255,255,0.34)");
+          dome.addColorStop(0.55, "rgba(255,255,255,0.02)");
+          dome.addColorStop(0.86, dark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.08)");
+          dome.addColorStop(1, "rgba(255,255,255,0.36)");
+          ctx.fillStyle = dome;
+          ctx.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
           ctx.restore();
+          // 玻璃外缘高光圈 + 左上角月牙反光
+          ctx.beginPath();
+          ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+          ctx.strokeStyle = dark ? "rgba(255,255,255,0.58)" : "rgba(15,23,42,0.22)";
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(lx, ly, lr - 1.5, -Math.PI * 0.85, -Math.PI * 0.28);
+          ctx.strokeStyle = "rgba(255,255,255,0.88)";
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = "round";
+          ctx.stroke();
           refDrawn++;
         }
         ctx.restore();
@@ -5720,8 +5855,8 @@
             const sid = pd[o + 4] | 0;
             const shape = shapes[sid] || "arrow";
             const [hx, hy] = HOT[shape] || HOT.arrow;
-            const a = pd[o + 2];
-            const b = pd[o + 3];
+            const a = pd[o + 2] * cScale;
+            const b = pd[o + 3] * cScale;
             const sprite = atlas.getById(sid, theme, pd[o + 5] > 0.5);
             ctx.setTransform(a, b, -b, a, pd[o], pd[o + 1]);
             ctx.drawImage(sprite, -(hx + pad), -(hy + pad), size, size);
@@ -5734,7 +5869,7 @@
             const Ypos = c.sticky ? c.y : c.y - vp.sy + vp.oy;
             if (Xpos < -64 || Ypos < -64 || Xpos > W + 64 || Ypos > H + 64) continue;
             const [hx, hy] = HOT[c.shape] || HOT.arrow;
-            const s = 1 - c.press * 0.1;
+            const s = (1 - c.press * 0.1) * cScale;
             const sprite = atlas.get(c.shape, theme, c.press > 0.35);
             const rad = c.angle * DEG_TO_RAD;
             const cos = rad ? Math.cos(rad) * s : s;
@@ -7446,18 +7581,25 @@
 
     getEnergy() {
       if (this._recMode && this._recEngine && typeof this._recEngine.getEnergy === "function") {
-        return this._recEngine.getEnergy();
+        const re = this._recEngine.getEnergy();
+        if (re && re.level > 0.03) return re;
       }
       if (this.engine && typeof this.engine.getEnergy === "function" && !this._offscreenActive) {
-        return this.engine.getEnergy();
+        const ee = this.engine.getEnergy();
+        if (ee && ee.level > 0.03) return ee;
       }
-      // Offscreen 独立音频文档模式下，按当前风格 BPM 合成低延迟节拍包络驱动视觉涟漪
+      // Offscreen 独立音频文档或页面 AudioContext 未解锁时，按当前风格 BPM 合成低延迟节拍包络驱动视觉涟漪（按拍号锁边沿，绝不漏拍）
       if (!this.musicOn && !this.typingOn) return { level: 0, bass: 0, beat: 0 };
       const bpm = this.soundPack === "upstream" ? 104 : this.soundPack === "lofi" ? 96 : 128;
-      const phase = ((performance.now() / 1000) * (bpm / 60)) % 1;
-      const pulse = Math.pow(Math.max(0, 1 - phase * 3.2), 2);
-      const level = clamp((0.18 + pulse * 0.72) * (this.musicOn ? this.musicVol : this.typingVol * 0.6), 0, 1);
-      return { level, bass: level, beat: phase < 0.08 ? pulse : 0 };
+      const beatsTotal = (performance.now() / 1000) * (bpm / 60);
+      const beatIdx = Math.floor(beatsTotal);
+      const phase = beatsTotal - beatIdx;
+      const isNewBeat = beatIdx !== this._lastBeatIdx;
+      if (isNewBeat) this._lastBeatIdx = beatIdx;
+      const pulse = Math.pow(Math.max(0, 1 - phase * 2.4), 1.8);
+      const vol = this.musicOn ? Math.max(0.35, this.musicVol) : Math.max(0.3, this.typingVol * 0.7);
+      const level = clamp((0.26 + pulse * 0.74) * vol, 0, 1);
+      return { level, bass: clamp((0.3 + pulse * 0.7) * vol, 0, 1), beat: isNewBeat || phase < 0.14 ? Math.max(0.65, pulse) : 0 };
     }
 
     close(after = 0) {
@@ -7525,55 +7667,92 @@
 
     renderExplainOverlay() {
       const layer = this.view && this.view.explainLayer;
-      if (!layer) return;
-      layer.hidden = !this.explainOn;
+      const worldLayer = this.view && this.view.explainWorld;
+      if (!layer && !worldLayer) return;
+      if (layer) layer.hidden = !this.explainOn;
+      if (worldLayer) worldLayer.hidden = !this.explainOn;
       if (!this.explainOn || !this.model || !this.engine) {
-        layer.textContent = "";
+        if (layer) layer.textContent = "";
+        if (worldLayer) worldLayer.textContent = "";
         return;
       }
-      const vp = this.engine.vp;
-      const W = this.view.W;
-      const H = this.view.H;
-      const PRIORITY = { header: 10, nav: 9, h1: 10, h2: 8, h3: 7, main: 8, canvas: 10, video: 9, img: 7, button: 7, form: 7, section: 6, article: 6, footer: 8, p: 5, a: 4, div: 2 };
-      const cands = [];
-      for (const it of this.model.items) {
-        if (!it.vis || !it.meta || !it.meta.tag) continue;
-        const st = it.layer !== "world";
-        const x = st ? it.x : it.x - vp.sx + vp.ox;
-        const y = st ? it.y : it.y - vp.sy + vp.oy;
-        const w = it.w;
-        const h = it.h;
-        if (w < 28 || h < 16 || x + w < 10 || x > W - 10 || y + h < 10 || y > H - 76) continue;
-        if (w > W * 0.96 && h > H * 0.85) continue;
-        const tag = it.meta.tag;
-        const prio = (PRIORITY[tag] || 3) * 1000 + Math.min(800, Math.sqrt(w * h));
-        cands.push({ x, y, w, h, meta: it.meta, prio });
-      }
-      cands.sort((a, b) => b.prio - a.prio);
-      const picked = [];
-      for (const c of cands) {
-        if (picked.length >= 16) break;
-        const overlap = picked.some((p) => Math.abs(p.x - c.x) < 120 && Math.abs(p.y - c.y) < 30);
-        if (overlap) continue;
-        picked.push(c);
-      }
-      layer.textContent = "";
-      for (const p of picked) {
-        const box = document.createElement("div");
-        box.className = "ex-box";
-        box.style.left = `${Math.round(p.x)}px`;
-        box.style.top = `${Math.round(p.y)}px`;
-        box.style.width = `${Math.round(p.w)}px`;
-        box.style.height = `${Math.round(p.h)}px`;
-        const tagEl = document.createElement("span");
-        tagEl.className = "ex-tag";
-        const m = p.meta;
-        const fontPart = m.font && m.fs ? ` · ${m.fs}px ${m.font}` : "";
-        tagEl.innerHTML = `这是 <em>&lt;${m.tag}&gt;</em><small>${m.w}×${m.h}${fontPart}</small>`;
-        box.title = `HTML 标签: <${m.tag}>\n尺寸: ${m.w} × ${m.h} px${m.font ? `\n字体: ${m.fs}px ${m.font}` : ""}`;
-        box.appendChild(tagEl);
-        layer.appendChild(box);
-      }
+      const W = this.view.W || window.innerWidth || 1280;
+      const H = this.view.H || window.innerHeight || 800;
+      const PRIORITY = {
+        button: 11, a: 10, input: 10, select: 10, textarea: 10,
+        h1: 11, h2: 10, h3: 9, h4: 8, header: 10, nav: 10,
+        img: 9, svg: 8, canvas: 10, video: 10, form: 8,
+        table: 8, th: 7, td: 6, p: 7, li: 6, section: 6, article: 6, footer: 8, span: 4, div: 3,
+      };
+      const buildLayer = (container, isWorld) => {
+        if (!container) return;
+        const cands = [];
+        for (const it of this.model.items) {
+          if (!it.meta || !it.meta.tag) continue;
+          if (isWorld ? it.layer !== "world" : it.layer === "world") continue;
+          const x = it.x;
+          const y = it.y;
+          const w = it.w;
+          const h = it.h;
+          if (w < 18 || h < 14) continue;
+          if (w > W * 0.94 && h > H * 0.84) continue;
+          const tag = it.meta.tag;
+          const prio = (PRIORITY[tag] || 4) * 1000 + Math.min(500, Math.sqrt(w * h));
+          cands.push({ x, y, w, h, meta: it.meta, prio });
+        }
+        cands.sort((a, b) => b.prio - a.prio);
+        const picked = [];
+        const maxCount = isWorld ? 240 : 40;
+        for (const c of cands) {
+          if (picked.length >= maxCount) break;
+          const overlap = picked.some((p) => Math.abs(p.x - c.x) < 42 && Math.abs(p.y - c.y) < 18);
+          if (overlap) continue;
+          picked.push(c);
+        }
+        const frag = document.createDocumentFragment();
+        for (const p of picked) {
+          const box = document.createElement("div");
+          box.className = "ex-box";
+          box.style.left = `${Math.round(p.x)}px`;
+          box.style.top = `${Math.round(p.y)}px`;
+          box.style.width = `${Math.round(p.w)}px`;
+          box.style.height = `${Math.round(p.h)}px`;
+          const tagEl = document.createElement("span");
+          tagEl.className = "ex-tag";
+          const m = p.meta;
+          tagEl.textContent = `<${m.tag}>`;
+          box.title = `<${m.tag}>  ${m.w} × ${m.h} px${m.font ? ` · ${m.fs}px ${m.font}` : ""}`;
+          box.appendChild(tagEl);
+          frag.appendChild(box);
+        }
+        container.textContent = "";
+        container.appendChild(frag);
+      };
+      buildLayer(worldLayer, true);
+      buildLayer(layer, false);
+    }
+
+    requestLiveRefractCapture() {
+      const cfg = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      if (!cfg.realPixelRefraction || this.dead || !this.view || this._capturingRefract) return;
+      if (typeof chrome === "undefined" || !chrome.runtime || typeof chrome.runtime.sendMessage !== "function") return;
+      this._capturingRefract = true;
+      const fx = this.view.fxCanvas;
+      const prevVis = fx ? fx.style.visibility : "";
+      const g = this.env.geom();
+      if (fx) fx.style.visibility = "hidden";
+      requestAnimationFrame(() => {
+        chrome.runtime.sendMessage({ type: "swarm:capture-viewport" }, (res) => {
+          if (fx) fx.style.visibility = prevVis;
+          this._capturingRefract = false;
+          if (this.dead || !this.view || !res || !res.ok || !res.dataUrl) return;
+          const img = new Image();
+          img.onload = () => {
+            if (!this.dead && this.view) this.view.setRefractSource(img, g.sx, g.sy);
+          };
+          img.src = res.dataUrl;
+        });
+      });
     }
 
     applyCustomPackText(rawText, filename = "") {
@@ -7644,25 +7823,38 @@
       hr.querySelectorAll('[data-a="cstyle"]').forEach((b) => {
         b.classList.toggle("on", b.dataset.v === cs);
       });
+      const setSlider = (el, val) => {
+        if (!el) return;
+        el.value = String(val);
+        const mn = Number(el.min) || 0;
+        const mx = Number(el.max) || 100;
+        const pct = mx > mn ? ((Number(val) - mn) / (mx - mn)) * 100 : 0;
+        el.style.setProperty("--pct", `${clamp(pct, 0, 100).toFixed(1)}%`);
+      };
       const mv = hr.querySelector('[data-a="mvol"]');
       const mvVal = hr.querySelector('[data-a="mvol-val"]');
       const mvPct = Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100);
-      if (mv) mv.value = String(mvPct);
+      setSlider(mv, mvPct);
       if (mvVal) mvVal.textContent = `${mvPct}%`;
       const tv = hr.querySelector('[data-a="tvol"]');
       const tvVal = hr.querySelector('[data-a="tvol-val"]');
       const tvPct = Math.round(((this.sfx ? this.sfx.typingVol : 0.95) || 0) * 100);
-      if (tv) tv.value = String(tvPct);
+      setSlider(tv, tvPct);
       if (tvVal) tvVal.textContent = `${tvPct}%`;
       const den = (this.engine && this.engine.density) || getDensity(cfg);
       const cminEl = hr.querySelector('[data-a="cmin"]');
       const cminVal = hr.querySelector('[data-a="cmin-val"]');
       const cmaxEl = hr.querySelector('[data-a="cmax"]');
       const cmaxVal = hr.querySelector('[data-a="cmax-val"]');
-      if (cminEl) cminEl.value = String(Math.min(60, den.min));
+      setSlider(cminEl, Math.min(60, den.min));
       if (cminVal) cminVal.textContent = String(den.min);
-      if (cmaxEl) cmaxEl.value = String(Math.min(120, den.max));
+      setSlider(cmaxEl, Math.min(120, den.max));
       if (cmaxVal) cmaxVal.textContent = String(den.max);
+      const cscaleEl = hr.querySelector('[data-a="cscale"]');
+      const cscaleVal = hr.querySelector('[data-a="cscale-val"]');
+      const csVal = clamp(typeof cfg.cursorScale === "number" ? cfg.cursorScale : 1.2, 0.7, 2.0);
+      setSlider(cscaleEl, Math.round(csVal * 100));
+      if (cscaleVal) cscaleVal.textContent = `${csVal.toFixed(2).replace(/\.?0+$/, "")}×`;
       const ripBtn = hr.querySelector('[data-a="ripples"]');
       if (ripBtn) ripBtn.classList.toggle("on", cfg.ripples !== false);
       const siBtn = hr.querySelector('[data-a="skip-intro"]');
@@ -7788,8 +7980,9 @@
       window.__swarmFullShot = null;
       if (rawFullShot) {
         lastFullShot = rawFullShot;
+        const g0 = this.env.geom();
         const fi = new Image();
-        fi.onload = () => { if (!this.dead && this.view) this.view.setRefractSource(fi); };
+        fi.onload = () => { if (!this.dead && this.view) this.view.setRefractSource(fi, g0.sx, g0.sy); };
         fi.src = rawFullShot;
       }
       // 响应扩展图标右键「重构页面并录屏」指令
@@ -7832,7 +8025,6 @@
       if (shot) {
         const g = this.env.geom();
         shot.valid = Math.abs(g.sx - shot.sx) < 4 && Math.abs(g.sy - shot.sy) < 4;
-        if (shot.img && this.view && !this.view._refractBg) this.view.setRefractSource(shot.img);
       }
       let model;
       try {
@@ -7900,6 +8092,10 @@
       on(scrollTarget, "scroll", () => {
         this.view._vpCache = null;
         if (!this.view.frozen) this.view.syncWorld();
+        if (this.view && this.view.glassConfig && this.view.glassConfig.realPixelRefraction) {
+          clearTimeout(this._refractScrollTimer);
+          this._refractScrollTimer = setTimeout(() => this.requestLiveRefractCapture(), 180);
+        }
       }, { passive: true });
       on(window, "resize", () => this.view.measure());
       on(window, "wheel", () => {
@@ -8124,6 +8320,11 @@
         const inp = e.target;
         if (!inp || !inp.dataset) return;
         const a = inp.dataset.a;
+        const mn = Number(inp.min) || 0;
+        const mx = Number(inp.max) || 100;
+        if (inp.type === "range" && mx > mn) {
+          inp.style.setProperty("--pct", `${clamp(((Number(inp.value) - mn) / (mx - mn)) * 100, 0, 100).toFixed(1)}%`);
+        }
         if (a === "mvol" || a === "tvol") {
           const val = clamp(Number(inp.value) / 100, 0, 1);
           if (this.sfx) {
@@ -8131,6 +8332,15 @@
           }
           const lbl = this.view.hudStage.querySelector(a === "mvol" ? '[data-a="mvol-val"]' : '[data-a="tvol-val"]');
           if (lbl) lbl.textContent = `${Math.round(val * 100)}%`;
+          this._persistAudio();
+        } else if (a === "cscale") {
+          const val = clamp(Math.round(Number(inp.value) || 120) / 100, 0.7, 2.0);
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { cursorScale: val });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          const lbl = this.view.hudStage.querySelector('[data-a="cscale-val"]');
+          if (lbl) lbl.textContent = `${val.toFixed(2).replace(/\.?0+$/, "")}×`;
           this._persistAudio();
         } else if (a === "cmin" || a === "cmax") {
           const base = window.__swarmGlassConfig || {};
@@ -8177,11 +8387,13 @@
           this.renderMenuUI();
         } else if (a === "real-refract") {
           const base = window.__swarmGlassConfig || {};
-          const next = Object.assign({}, base, { realPixelRefraction: !base.realPixelRefraction });
+          const onNow = !base.realPixelRefraction;
+          const next = Object.assign({}, base, { realPixelRefraction: onNow });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
           this._persistAudio();
           this.renderMenuUI();
+          if (onNow) this.requestLiveRefractCapture();
         } else if (a === "audio-react") {
           const base = window.__swarmGlassConfig || {};
           const next = Object.assign({}, base, { audioReactive: !base.audioReactive });
@@ -8267,6 +8479,7 @@
         typingVol: this.sfx ? this.sfx.typingVol : (typeof base.typingVol === "number" ? base.typingVol : 0.95),
         recordShowHud: !!this.recordShowHud,
         recordAutoScroll: !!this.recordAutoScroll,
+        cursorScale: typeof base.cursorScale === "number" ? base.cursorScale : 1.2,
         realPixelRefraction: !!base.realPixelRefraction,
         audioReactive: !!base.audioReactive,
         customPackJson: base.customPackJson || "",
@@ -8617,6 +8830,9 @@
       this.tour = false;
       this.renderMenuUI();
       if (this.explainOn) this.renderExplainOverlay();
+      if (this.view && this.view.glassConfig && this.view.glassConfig.realPixelRefraction) {
+        setTimeout(() => this.requestLiveRefractCapture(), 120);
+      }
       if (this.recording && this.recState && this.recState.autoStopOnComplete) {
         setTimeout(() => {
           if (!this.dead && this.recording) this.stopRecording();

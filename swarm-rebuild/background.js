@@ -68,6 +68,7 @@ async function run(tab, { auto, documentId, stopOnly, autoRecord = false }) {
       preset: "clear",
       theme: "auto",
       cursorStyle: "crystal",
+      cursorScale: 1.2,
       soundPack: "groove",
       swarmDensity: "standard",
       cursorMin: 4,
@@ -215,6 +216,14 @@ if (chrome.contextMenus && chrome.contextMenus.onClicked) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "swarm:ensure-audio") {
     ensureOffscreenAudio().then((ok) => reply(ok));
+    return true;
+  }
+  // 真实像素折射：按当前滚动视口实时截取页面原像素（带防抖）
+  if (msg && msg.type === "swarm:capture-viewport" && sender.tab) {
+    isShowing(sender.tab)
+      .then((ok) => (ok ? chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "jpeg", quality: 82 }) : null))
+      .then((dataUrl) => reply({ ok: !!dataUrl, dataUrl: dataUrl || "" }))
+      .catch(() => reply({ ok: false, dataUrl: "" }));
     return true;
   }
   // The swarm asks us to restore the page once its own canvas fully covers it.

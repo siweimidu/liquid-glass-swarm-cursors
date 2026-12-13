@@ -13,6 +13,8 @@ const rngCMin = $("#opt-cmin-rng");
 const numCMin = $("#opt-cmin-num");
 const rngCMax = $("#opt-cmax-rng");
 const numCMax = $("#opt-cmax-num");
+const rngCScale = $("#opt-cscale-rng");
+const lblCScale = $("#lbl-cscale");
 const chkSkipIntro = $("#opt-skip-intro");
 const chkRefract = $("#opt-refraction");
 const chkDisp = $("#opt-dispersion");
@@ -44,6 +46,7 @@ const DEFAULT_GLASS = {
   preset: "clear",
   theme: "auto",
   cursorStyle: "crystal",
+  cursorScale: 1.2,
   soundPack: "groove",
   swarmDensity: "standard",
   cursorMin: 4,
@@ -214,6 +217,9 @@ async function renderGlass() {
   if (numCMin) numCMin.value = String(cmin);
   if (rngCMax) rngCMax.value = String(cmax);
   if (numCMax) numCMax.value = String(cmax);
+  const cscale = Math.max(0.7, Math.min(2.0, typeof cfg.cursorScale === "number" ? cfg.cursorScale : 1.2));
+  if (rngCScale) rngCScale.value = String(Math.round(cscale * 100));
+  if (lblCScale) lblCScale.textContent = `${cscale.toFixed(2).replace(/\.?0+$/, "")}×`;
   if (chkSkipIntro) chkSkipIntro.checked = !!cfg.skipIntro;
   if (chkRefract) chkRefract.checked = !!cfg.refraction;
   if (chkDisp) {
@@ -314,6 +320,13 @@ if (rngCMin) rngCMin.addEventListener("input", () => updateBounds(Number(rngCMin
 if (numCMin) numCMin.addEventListener("change", () => updateBounds(Number(numCMin.value), undefined, "min"));
 if (rngCMax) rngCMax.addEventListener("input", () => updateBounds(undefined, Number(rngCMax.value), "max"));
 if (numCMax) numCMax.addEventListener("change", () => updateBounds(undefined, Number(numCMax.value), "max"));
+if (rngCScale) {
+  rngCScale.addEventListener("input", () => {
+    const val = Math.max(0.7, Math.min(2.0, Math.round(Number(rngCScale.value)) / 100));
+    if (lblCScale) lblCScale.textContent = `${val.toFixed(2).replace(/\.?0+$/, "")}×`;
+    saveGlass({ cursorScale: val });
+  });
+}
 if (chkSkipIntro) chkSkipIntro.addEventListener("change", () => saveGlass({ skipIntro: chkSkipIntro.checked }));
 if (chkRefract) chkRefract.addEventListener("change", () => saveGlass({ refraction: chkRefract.checked }));
 if (chkDisp) chkDisp.addEventListener("change", () => saveGlass({ dispersion: chkDisp.checked }));

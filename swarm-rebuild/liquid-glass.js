@@ -27,6 +27,7 @@
     cursorMax: 32,            // 游标数量上限（cursorMin..120）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
+    cursorScale: 1.2,         // 游标显示缩放倍率 (0.7..2.0，默认 1.2× 更清晰)
     soundPack: "groove",      // "groove" | "upstream" | "lofi" | "custom"
     musicVol: 0.85,           // 背景音乐音量 (0..1)
     typingVol: 0.95,          // 打字与点击音效音量 (0..1)
@@ -176,6 +177,10 @@
     const cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
     const skipIntro = typeof src.skipIntro === "boolean" ? src.skipIntro : DEFAULT_CONFIG.skipIntro;
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
+    const cursorScale =
+      typeof src.cursorScale === "number" && !Number.isNaN(src.cursorScale)
+        ? Math.max(0.7, Math.min(2.0, Math.round(src.cursorScale * 20) / 20))
+        : DEFAULT_CONFIG.cursorScale;
     const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
     const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
     const typingVol = typeof src.typingVol === "number" && !Number.isNaN(src.typingVol) ? Math.max(0, Math.min(1, src.typingVol)) : DEFAULT_CONFIG.typingVol;
@@ -205,6 +210,7 @@
       cursorMax,
       skipIntro,
       cursorStyle,
+      cursorScale,
       soundPack,
       musicVol,
       typingVol,
