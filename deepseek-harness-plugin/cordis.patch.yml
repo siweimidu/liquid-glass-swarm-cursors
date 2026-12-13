@@ -1,0 +1,13 @@
+# DeepSeek Harness (dsh) Cordis 插件装配补丁
+# 使用方法：将本段配置合并至 ~/.dsh/profiles/<profile>/cordis.patch.yml 或使用 dsh plugin add 安装本包
+- insert:
+  - id: liquid-glass-cursors
+    name: "dsh-liquid-glass-cursors"
+    config:
+      preset: clear
+      theme: auto
+      swarmDensity: dense
+      recordShowHud: false
+      musicOn: true
+      typingOn: true
+      enableWebButton: true

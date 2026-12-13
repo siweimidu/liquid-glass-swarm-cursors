@@ -109,15 +109,26 @@ async function run(tab, { auto, documentId, stopOnly }) {
       }
     }
     const { glassConfig = null } = await chrome.storage.local.get("glassConfig");
-    if (glassConfig) {
-      await chrome.scripting.executeScript({
-        target,
-        func: (cfg) => {
-          window.__swarmGlassConfig = cfg;
-        },
-        args: [glassConfig],
-      });
-    }
+    const mergedCfg = {
+      preset: "clear",
+      theme: "auto",
+      swarmDensity: "standard",
+      refraction: true,
+      dispersion: true,
+      showRulers: true,
+      ripples: true,
+      musicOn: true,
+      typingOn: true,
+      recordShowHud: false,
+      ...(glassConfig || {}),
+    };
+    await chrome.scripting.executeScript({
+      target,
+      func: (cfg) => {
+        window.__swarmGlassConfig = cfg;
+      },
+      args: [mergedCfg],
+    });
     await chrome.scripting.executeScript({ target, files: ["wasm-bridge.js", "liquid-glass.js", "groove-audio.js", "swarm.js"] });
     if (hidden) {
       // swarm.js unhides the page itself once its canvas covers it, and on a failed start.
@@ -142,7 +153,7 @@ async function run(tab, { auto, documentId, stopOnly }) {
     await chrome.action.setTitle({ tabId: tab.id, title: "当前受保护页面无法运行游标重塑" });
     setTimeout(() => {
       chrome.action.setBadgeText({ tabId: tab.id, text: "" });
-      chrome.action.setTitle({ tabId: tab.id, title: "液态玻璃 · 游标重塑 (Alt+Shift+S)" });
+      chrome.action.setTitle({ tabId: tab.id, title: "Liquid Glass Cursors（Alt+Shift+S）" });
     }, 2500);
   }
 }

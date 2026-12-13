@@ -24,8 +24,9 @@
     dispersion: true,         // 边缘棱镜 RGB 分光色散
     showRulers: true,         // 自适应极薄液态玻璃标尺
     ripples: true,            // 点击与落位晶莹波纹
-    musicOn: true,            // 背景玻璃钢琴音乐 (M)
+    musicOn: true,            // 128 BPM 律动背景音乐 (M)
     typingOn: true,           // 打字与点击交互音效 (K)
+    recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
   });
 
   const PRESETS = Object.freeze({
@@ -78,7 +79,8 @@
     const ripples = typeof src.ripples === "boolean" ? src.ripples : DEFAULT_CONFIG.ripples;
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
-    return { preset, theme, swarmDensity, refraction, dispersion, showRulers, ripples, musicOn, typingOn };
+    const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
+    return { preset, theme, swarmDensity, refraction, dispersion, showRulers, ripples, musicOn, typingOn, recordShowHud };
   }
 
   function sdRoundedRect(x, y, hx, hy, r) {

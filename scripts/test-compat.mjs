@@ -225,9 +225,16 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
         expression: `(() => {
           const w = window.__swarmWasm;
           const a = window.__swarmRebuild && window.__swarmRebuild.app;
-          const bTour = a && a.view && a.view.root ? a.view.root.querySelector('[data-a="tour"]')?.textContent : null;
+          const hr = a && a.view ? (a.view.hudRoot || a.view.root) : null;
+          const bTour = hr ? hr.querySelector('[data-a="tour"]')?.textContent : null;
+          const bRec = hr ? hr.querySelector('[data-a="rec"]') : null;
+          const bRecHud = hr ? hr.querySelector('[data-a="rec-hud"]')?.textContent : null;
+          const hasDualHost = !!(a && a.view && a.view.host && a.view.hudHost && a.view.host !== a.view.hudHost && a.view.root && !a.view.root.querySelector(".hud"));
           return {
             hasApp: !!a,
+            hasDualHost,
+            hasRecBtn: !!bRec,
+            recHudLabel: bRecHud,
             backend: w && w.backend,
             items: a && a.model ? a.model.items.length : 0,
             tasks: a && a.model ? a.model.tasks.length : 0,

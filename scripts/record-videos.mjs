@@ -277,7 +277,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       await sleep(2000);
       await sweepMouse(cdp, [[320, 260], [680, 340], [920, 480], [540, 560], [640, 380]], 6200);
       const stats = await cdp.send("Runtime.evaluate", {
-        expression: `(() => { const a = window.__swarmRebuild?.app; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, theme: a.view?.theme, scrollBtn: a.view?.root?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
+        expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
         returnByValue: true,
       });
       return { stats: stats.result?.value };

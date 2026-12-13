@@ -13,6 +13,7 @@ const chkRulers = $("#opt-rulers");
 const chkRipples = $("#opt-ripples");
 const chkMusic = $("#opt-music");
 const chkTyping = $("#opt-typing");
+const chkRecordHud = $("#opt-record-hud");
 let current = "off";
 
 const DEFAULT_GLASS = {
@@ -25,6 +26,7 @@ const DEFAULT_GLASS = {
   ripples: true,
   musicOn: true,
   typingOn: true,
+  recordShowHud: false,
 };
 
 const hasChromeStorage = typeof chrome !== "undefined" && !!chrome.storage && !!chrome.storage.local;
@@ -176,6 +178,7 @@ async function renderGlass() {
   if (chkRipples) chkRipples.checked = !!cfg.ripples;
   if (chkMusic) chkMusic.checked = !!cfg.musicOn;
   if (chkTyping) chkTyping.checked = !!cfg.typingOn;
+  if (chkRecordHud) chkRecordHud.checked = !!cfg.recordShowHud;
 }
 
 async function saveGlass(patch) {
@@ -197,6 +200,7 @@ if (chkRulers) chkRulers.addEventListener("change", () => saveGlass({ showRulers
 if (chkRipples) chkRipples.addEventListener("change", () => saveGlass({ ripples: chkRipples.checked }));
 if (chkMusic) chkMusic.addEventListener("change", () => saveGlass({ musicOn: chkMusic.checked }));
 if (chkTyping) chkTyping.addEventListener("change", () => saveGlass({ typingOn: chkTyping.checked }));
+if (chkRecordHud) chkRecordHud.addEventListener("change", () => saveGlass({ recordShowHud: chkRecordHud.checked }));
 
 renderGlass();
 if (hasChromeStorage && chrome.permissions) {

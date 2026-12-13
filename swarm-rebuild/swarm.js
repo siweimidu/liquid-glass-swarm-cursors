@@ -1692,6 +1692,15 @@
 .hud button.snd{display:flex;align-items:center;gap:5px;padding:7px 10px}
 .hud button.snd.off{color:var(--lg-hud-muted);opacity:.56}
 .hud button.snd.tap{box-shadow:inset 0 0 0 1px var(--lg-accent-rim)}
+.hud button.rec-btn{display:flex;align-items:center;gap:5px;padding:7px 11px;font-variant-numeric:tabular-nums}
+.hud button.rec-btn .rdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px rgba(239,68,68,.55);flex:0 0 auto}
+.hud button.rec-btn.recording{background:rgba(239,68,68,.20);color:#dc2626;box-shadow:inset 0 0 0 1px rgba(239,68,68,.55),0 0 12px rgba(239,68,68,.22);font-weight:600}
+.stage[data-lg-theme="dark"] .hud button.rec-btn.recording{color:#fca5a5;background:rgba(239,68,68,.28)}
+.hud button.rec-btn.recording .rdot{border-radius:2px;animation:recpulse 1.1s ease-in-out infinite}
+@keyframes recpulse{50%{opacity:.4;transform:scale(.85)}}
+.hud button.rec-opt{padding:7px 10px;font-size:11.5px;color:var(--lg-hud-muted)}
+.hud button.rec-opt.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
+.hud-stage{pointer-events:none !important}
 @keyframes hudpulse{50%{box-shadow:inset 0 0 0 1px var(--lg-accent-rim),0 0 0 4px rgba(10,132,255,.18)}}
 .hud.hidden{opacity:0 !important;transform:translate(-50%,24px) !important;pointer-events:none !important}
 .hud-unhide{all:unset;position:absolute;left:50%;bottom:20px;transform:translate(-50%,14px);opacity:0;pointer-events:none;padding:7px 14px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);color:var(--lg-hud-fg);border-radius:999px;box-shadow:var(--lg-hud-shadow);font:500 11.5px/1 var(--lg-font);cursor:pointer;transition:opacity .3s ease,transform .3s ease,background .18s;z-index:6;user-select:none;box-sizing:border-box}
@@ -1796,14 +1805,13 @@
       this.env = env;
       this.frozen = null;
       // (<swarm-rebuild> is the old host tag; an instance orphaned by an extension update can leave one behind)
-      for (const old of document.querySelectorAll("swarm-rebuild, [data-swarm-rebuild]")) old.remove();
-      // The overlay holds screenshot crops of cross-origin iframes and video, which the page's own
-      // scripts must never be able to read back. So: a closed shadow root, on a plain <div> rather
-      // than a custom tag (a page could define that tag and reach a closed root via ElementInternals).
+      for (const old of document.querySelectorAll("swarm-rebuild, [data-swarm-rebuild], [data-swarm-hud]")) old.remove();
+      // 画面与控制栏分离为独立双宿主：this.host 只渲染场景层（供 Element Capture 纯净录屏排除按钮），
+      // this.hudHost 独立渲染液态玻璃控制栏（用户屏幕始终可见并可自由操作）。
       const host = document.createElement("div");
       host.setAttribute("data-swarm-rebuild", "");
       host.style.cssText =
-        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:block !important;pointer-events:auto !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
+        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483646 !important;display:block !important;pointer-events:auto !important;isolation:isolate !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
       env.host = host;
       this.host = host;
       const root = host.attachShadow({ mode: "closed" });
@@ -1824,6 +1832,18 @@
   <div class="ruler ruler-left"><canvas></canvas></div>
   <div class="ruler-corner"><svg viewBox="0 0 8 8"><path d="M4 1V7M1 4H7"/></svg></div>
 </div>
+</div>`);
+
+      const hudHost = document.createElement("div");
+      hudHost.setAttribute("data-swarm-hud", "");
+      hudHost.style.cssText =
+        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:block !important;pointer-events:none !important;contain:layout style !important;opacity:1;transition:opacity .6s ease;";
+      this.hudHost = hudHost;
+      const hudRoot = hudHost.attachShadow({ mode: "closed" });
+      this.hudRoot = hudRoot;
+      setMarkup(hudRoot, `<style>${STYLE}</style>
+<svg class="lg-defs" aria-hidden="true"></svg>
+<div class="stage hud-stage">
 <div class="hud notranslate" translate="no">
   <div class="dots"></div>
   <div class="txt"><span class="status">正在扫描页面…</span></div>
@@ -1832,14 +1852,18 @@
   <button data-a="speed" title="调整重塑速度">1×</button>
   <button data-a="music" class="snd" title="开关背景音乐 (M)"></button>
   <button data-a="typing" class="snd" title="开关打字与点击音效 (K)"></button>
-  <button data-a="hide" title="录制时隐藏控制栏 (H)">隐藏</button>
+  <button data-a="rec" class="rec-btn" title="开始/停止录制高清视频 (R)"><i class="rdot"></i><span>录制</span></button>
+  <button data-a="rec-hud" class="rec-opt" title="切换录制视频中是否保留底部控制栏">成片无栏</button>
+  <button data-a="hide" title="隐藏控制栏 (H)">隐藏</button>
   <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
   <button data-a="replay" hidden title="重新开始液态玻璃重塑">重播</button>
   <button data-a="close" class="x" title="退出 (Esc)">✕</button>
 </div>
 <button class="hud-unhide notranslate" translate="no" title="显示控制栏 (H)">显示控制栏</button>
 </div>`);
+
       const $ = (s) => root.querySelector(s);
+      const $h = (s) => hudRoot.querySelector(s);
       this.lgDefs = $(".lg-defs");
       this.stage = $(".stage");
       this.bg = $(".bg");
@@ -1860,11 +1884,13 @@
       this._rulerLeftCanvas = this._rulerLeft.firstChild;
       this._rulerTopCtx = this._rulerTopCanvas.getContext("2d");
       this._rulerLeftCtx = this._rulerLeftCanvas.getContext("2d");
-      this.hud = $(".hud");
-      this.unhideBtn = $(".hud-unhide");
-      this.status = $(".status");
-      this.barFill = $(".bar i");
-      this.dots = $(".dots");
+      this.hudLgDefs = $h(".lg-defs");
+      this.hudStage = $h(".hud-stage");
+      this.hud = $h(".hud");
+      this.unhideBtn = $h(".hud-unhide");
+      this.status = $h(".status");
+      this.barFill = $h(".bar i");
+      this.dots = $h(".dots");
       this._dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
       this.cursorAtlas = LG && typeof LG.createCursorAtlas === "function" ? LG.createCursorAtlas(this._dpr) : null;
       this._selPool = [];
@@ -1887,19 +1913,26 @@
         this.bg.style.backgroundRepeat = pb.repeat;
       }
       this.makeIntroLogo();
-      document.documentElement.appendChild(host);
+      document.documentElement.append(host, hudHost);
       this.measure();
     }
 
     applyGlassConfig(rawCfg) {
-      const cfg = LG ? LG.sanitizeConfig(rawCfg) : { preset: "clear", theme: "auto", refraction: true, dispersion: true, showRulers: true };
+      const cfg = LG ? LG.sanitizeConfig(rawCfg) : { preset: "clear", theme: "auto", refraction: true, dispersion: true, showRulers: true, recordShowHud: false };
       this.glassConfig = cfg;
       this.theme = cfg.theme === "auto" ? (this._pageDark ? "dark" : "light") : cfg.theme;
       this.stage.setAttribute("data-lg-theme", this.theme);
       this.stage.setAttribute("data-lg-preset", cfg.preset);
       this.stage.setAttribute("data-lg-refract", cfg.refraction ? "1" : "0");
-      if (LG && this.lgDefs) {
-        setMarkup(this.lgDefs, LG.createDefsMarkup(cfg));
+      if (this.hudStage) {
+        this.hudStage.setAttribute("data-lg-theme", this.theme);
+        this.hudStage.setAttribute("data-lg-preset", cfg.preset);
+        this.hudStage.setAttribute("data-lg-refract", cfg.refraction ? "1" : "0");
+      }
+      if (LG) {
+        const markup = LG.createDefsMarkup(cfg);
+        if (this.lgDefs) setMarkup(this.lgDefs, markup);
+        if (this.hudLgDefs) setMarkup(this.hudLgDefs, markup);
       }
       this._rulerDirtyKey = "";
       this._lastRt = -1;
@@ -3747,6 +3780,8 @@
       this.musicOn = typeof opts.musicOn === "boolean" ? opts.musicOn : musicPref;
       this.typingOn = typeof opts.typingOn === "boolean" ? opts.typingOn : typingPref;
       this.engine = null;
+      this._recEngine = null;
+      this._recMode = false;
       this._port = null;
       this._offscreenActive = false;
       this._offscreenBlocked = false;
@@ -3787,6 +3822,43 @@
       return this.engine.init();
     }
 
+    enterRecordAudio() {
+      if (this._recMode && this._recEngine) return this._recEngine.getMediaStream();
+      if (this.engine && typeof this.engine.getMediaStream === "function") {
+        this.engine.resume();
+        return this.engine.getMediaStream();
+      }
+      if (typeof globalThis.LiquidGlassGroove !== "function") return null;
+      const eng = new LiquidGlassGroove({ musicOn: this.musicOn, typingOn: this.typingOn });
+      if (!eng.init()) return null;
+      this._recEngine = eng;
+      this._recMode = true;
+      if (this._offscreenActive && this._port) {
+        this._send({ cmd: "setMusic", on: false });
+        this._send({ cmd: "setTyping", on: false });
+      }
+      if (this.musicOn) eng.start();
+      return eng.getMediaStream();
+    }
+
+    exitRecordAudio(restoreOffscreen = true, resumeGroove = true) {
+      if (!this._recMode) return;
+      this._recMode = false;
+      const eng = this._recEngine;
+      this._recEngine = null;
+      if (eng) {
+        eng.close(0.1);
+        if (eng.ctx && typeof eng.ctx.close === "function") {
+          setTimeout(() => eng.ctx.close().catch(() => {}), 250);
+        }
+      }
+      if (restoreOffscreen && this._offscreenActive && this._port) {
+        this._send({ cmd: "setMusic", on: this.musicOn });
+        this._send({ cmd: "setTyping", on: this.typingOn });
+        if (resumeGroove && this.musicOn) this._send({ cmd: "start" });
+      }
+    }
+
     _send(msg) {
       if (this._offscreenActive && this._port) {
         try {
@@ -3799,12 +3871,20 @@
 
     setMusic(on) {
       this.musicOn = musicPref = !!on;
+      if (this._recMode && this._recEngine) {
+        this._recEngine.setMusic(this.musicOn);
+        return;
+      }
       if (this._send({ cmd: "setMusic", on: this.musicOn })) return;
       if (this.engine) this.engine.setMusic(this.musicOn);
     }
 
     setTyping(on) {
       this.typingOn = typingPref = !!on;
+      if (this._recMode && this._recEngine) {
+        this._recEngine.setTyping(this.typingOn);
+        return;
+      }
       if (this._send({ cmd: "setTyping", on: this.typingOn })) return;
       if (this.engine) this.engine.setTyping(this.typingOn);
     }
@@ -3815,11 +3895,16 @@
     }
 
     resume() {
+      if (this._recMode && this._recEngine) {
+        this._recEngine.resume();
+        return;
+      }
       if (this._send({ cmd: "resume" })) return;
       if (this.engine) this.engine.resume();
     }
 
     get blocked() {
+      if (this._recMode && this._recEngine) return this._recEngine.blocked;
       if (this._offscreenActive) return this._offscreenBlocked;
       return this.engine ? this.engine.blocked : false;
     }
@@ -3834,6 +3919,10 @@
 
     key(x, vw, id, n = 1, space = 0) {
       this.log("key", [x, vw, id, n, space]);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.key(x, vw, id, n, space);
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.typingOn) this._send({ cmd: "key", id, x, vw, n, space });
         return;
@@ -3843,6 +3932,10 @@
 
     press(x, vw) {
       this.log("press", [x, vw]);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.press(x, vw);
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.typingOn) this._send({ cmd: "press", x, vw });
         return;
@@ -3852,6 +3945,10 @@
 
     place(kind, x, y, w, h, vw, vh, fs) {
       this.log("place", [kind, x, y, w, h, vw, vh, fs]);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.place(kind, x, y, w, h, vw, vh, fs);
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.musicOn || this.typingOn) this._send({ cmd: "place", kind, x, y, w, h, vw, vh, fs });
         return;
@@ -3861,6 +3958,10 @@
 
     grow(step, x, vw) {
       this.log("grow", [step, x, vw]);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.grow(step, x, vw);
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.typingOn) this._send({ cmd: "grow", step, x, vw });
         return;
@@ -3870,6 +3971,10 @@
 
     snap(x, vw) {
       this.log("snap", [x, vw]);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.snap(x, vw);
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.typingOn || this.musicOn) this._send({ cmd: "snap", x, vw });
         return;
@@ -3879,6 +3984,10 @@
 
     intro() {
       this.log("intro", []);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.intro();
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.musicOn) this._send({ cmd: "intro" });
         return;
@@ -3888,6 +3997,10 @@
 
     start() {
       this.log("start", []);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.start();
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.musicOn) this._send({ cmd: "start" });
         return;
@@ -3897,6 +4010,10 @@
 
     finale() {
       this.log("finale", []);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.finale();
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.musicOn) this._send({ cmd: "finale" });
         return;
@@ -3906,6 +4023,10 @@
 
     release() {
       this.log("release", []);
+      if (this._recMode && this._recEngine) {
+        this._recEngine.release();
+        return;
+      }
       if (this._offscreenActive && this._port) {
         if (this.musicOn) this._send({ cmd: "release" });
         return;
@@ -3915,6 +4036,7 @@
 
     close(after = 0) {
       const fade = Math.max(0.05, after);
+      this.exitRecordAudio(false, false);
       if (this._port) {
         const p = this._port;
         this._port = null;
@@ -3949,6 +4071,9 @@
       this.complete = false;
       this.timing = {};
       this.hudHidden = false;
+      this.recording = false;
+      this.recState = null;
+      this.recordShowHud = !!(window.__swarmGlassConfig && window.__swarmGlassConfig.recordShowHud);
     }
 
     setHudHidden(hidden) {
@@ -4023,6 +4148,7 @@
       this.raf = requestAnimationFrame((t) => this.frame(t));
       await nextFrame();
       this.renderSoundBtn();
+      this.renderRecBtn();
       this.sfx.intro();
       this.view.bg.classList.add("on");
       this.view.intro.classList.add("on");
@@ -4145,6 +4271,10 @@
           e.preventDefault();
           e.stopPropagation();
           if (!e.repeat) this.toggleHud(); // holding H mustn't flicker it
+        } else if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) this.toggleRecording();
         }
         this.unlockSound();
       }, true);
@@ -4157,6 +4287,10 @@
           if (area !== "local" || !changes.glassConfig || this.dead) return;
           const next = changes.glassConfig.newValue || {};
           window.__swarmGlassConfig = Object.assign({}, window.__swarmGlassConfig || {}, next);
+          if (typeof next.recordShowHud === "boolean") {
+            this.recordShowHud = next.recordShowHud;
+            this.renderRecBtn();
+          }
           if (this.view) this.view.applyGlassConfig(window.__swarmGlassConfig);
           if (this.engine) this.engine.density = getDensity(this.view.glassConfig);
           if (this.sfx) {
@@ -4185,7 +4319,12 @@
         else if (a === "live") stop(true);
         else if (a === "replay") restart();
         else if (a === "hide") this.setHudHidden(true);
-        else if (a === "tour") {
+        else if (a === "rec") this.toggleRecording();
+        else if (a === "rec-hud") {
+          this.recordShowHud = !this.recordShowHud;
+          this._persistAudio();
+          this.renderRecBtn();
+        } else if (a === "tour") {
           this.tour = !this.tour;
           b.classList.toggle("on", this.tour);
           b.textContent = this.tour ? "滚动中" : "滚动";
@@ -4209,14 +4348,194 @@
     }
 
     _persistAudio() {
-      if (!this.sfx) return;
       const cfg = Object.assign({}, window.__swarmGlassConfig || {}, {
-        musicOn: this.sfx.musicOn,
-        typingOn: this.sfx.typingOn,
+        musicOn: this.sfx ? this.sfx.musicOn : true,
+        typingOn: this.sfx ? this.sfx.typingOn : true,
+        recordShowHud: !!this.recordShowHud,
       });
       window.__swarmGlassConfig = cfg;
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
         chrome.storage.local.set({ glassConfig: cfg }).catch(() => {});
+      }
+    }
+
+    renderRecBtn() {
+      const hr = this.view && (this.view.hudRoot || this.view.root);
+      if (!hr) return;
+      const rb = hr.querySelector('[data-a="rec"]');
+      const ro = hr.querySelector('[data-a="rec-hud"]');
+      if (rb) {
+        rb.classList.toggle("recording", this.recording);
+        if (this.recording && this.recState) {
+          const sec = Math.floor((Date.now() - this.recState.startedAt) / 1000);
+          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+          const ss = String(sec % 60).padStart(2, "0");
+          setMarkup(rb, `<i class="rdot"></i><span>停止 ${mm}:${ss}</span>`);
+          rb.title = "点击或按 R 停止录制并导出视频";
+        } else {
+          setMarkup(rb, `<i class="rdot"></i><span>录制</span>`);
+          rb.title = "开始录制高清视频 (R)";
+        }
+      }
+      if (ro) {
+        ro.classList.toggle("on", !!this.recordShowHud);
+        ro.textContent = this.recordShowHud ? "成片含栏" : "成片无栏";
+        ro.title = this.recordShowHud
+          ? "当前：录制的视频中也会保留底部控制栏（点击切换为纯净无按钮画面）"
+          : "当前：你屏幕仍可见控制栏，但导出的视频里自动隐藏按钮（点击切换）";
+        ro.hidden = this.recording;
+      }
+    }
+
+    toggleRecording() {
+      if (this.recording) this.stopRecording();
+      else this.startRecording();
+    }
+
+    async startRecording() {
+      if (this.recording || this.dead) return;
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== "function" || typeof MediaRecorder === "undefined") {
+        this._setStatus(["当前浏览器不支持标签页录制"]);
+        return;
+      }
+      let displayStream = null;
+      try {
+        displayStream = await navigator.mediaDevices.getDisplayMedia({
+          preferCurrentTab: true,
+          selfBrowserSurface: "include",
+          surfaceSwitching: "exclude",
+          video: { frameRate: 60 },
+          audio: false,
+        });
+      } catch (_) {
+        return;
+      }
+      if (this.dead) {
+        displayStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const vTrack = displayStream.getVideoTracks()[0];
+      if (!vTrack) {
+        displayStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      let isolated = false;
+      let pipWin = null;
+      let hidHostForRec = false;
+      if (!this.recordShowHud) {
+        try {
+          if (typeof RestrictionTarget !== "undefined" && typeof vTrack.restrictTo === "function" && this.view && this.view.host) {
+            const target = await RestrictionTarget.fromElement(this.view.host);
+            await vTrack.restrictTo(target);
+            isolated = true;
+          }
+        } catch (_) {
+          isolated = false;
+        }
+        if (!isolated && this.view && this.view.hudHost) {
+          this.view.hudHost.style.setProperty("display", "none", "important");
+          hidHostForRec = true;
+          try {
+            if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function") {
+              pipWin = await window.documentPictureInPicture.requestWindow({ width: 230, height: 68 });
+              pipWin.document.body.style.cssText = "margin:0;height:100vh;display:grid;place-items:center;background:#0f172a;font-family:-apple-system,'Microsoft YaHei UI',sans-serif;";
+              const btn = pipWin.document.createElement("button");
+              btn.textContent = "● 正在纯净录屏（点击停止）";
+              btn.style.cssText = "padding:10px 16px;border:0;border-radius:999px;background:#ef4444;color:#fff;font:600 12px/1 sans-serif;cursor:pointer;";
+              btn.onclick = () => this.stopRecording();
+              pipWin.document.body.appendChild(btn);
+              pipWin.addEventListener("pagehide", () => this.stopRecording());
+            }
+          } catch (_) {
+            pipWin = null;
+          }
+        }
+      }
+
+      const audioStream = this.sfx && typeof this.sfx.enterRecordAudio === "function" ? this.sfx.enterRecordAudio() : null;
+      const tracks = [vTrack, ...(audioStream ? audioStream.getAudioTracks() : [])];
+      const combined = new MediaStream(tracks);
+      const mimeTypes = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+      ];
+      const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      const chunks = [];
+      let recorder;
+      try {
+        recorder = new MediaRecorder(combined, mimeType ? { mimeType, videoBitsPerSecond: 6_000_000 } : { videoBitsPerSecond: 6_000_000 });
+      } catch (_) {
+        recorder = new MediaRecorder(combined);
+      }
+
+      const recState = {
+        recorder,
+        displayStream,
+        chunks,
+        startedAt: Date.now(),
+        mimeType: recorder.mimeType || mimeType || "video/webm",
+        hidHostForRec,
+        pipWin,
+        timer: null,
+      };
+      this.recording = true;
+      this.recState = recState;
+      this.renderRecBtn();
+      recState.timer = setInterval(() => this.renderRecBtn(), 500);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        clearInterval(recState.timer);
+        if (recState.hidHostForRec && this.view && this.view.hudHost && !this.dead) {
+          this.view.hudHost.style.setProperty("display", "block", "important");
+        }
+        if (recState.pipWin) {
+          try { recState.pipWin.close(); } catch (_) {}
+        }
+        try { displayStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        if (this.sfx && typeof this.sfx.exitRecordAudio === "function") {
+          this.sfx.exitRecordAudio(!this.dead, !this.complete);
+        }
+        this.recording = false;
+        this.recState = null;
+        this.renderRecBtn();
+        if (chunks.length) {
+          const ext = recState.mimeType.includes("mp4") ? "mp4" : "webm";
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          const fname = `liquid-glass-cursors-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+          const blob = new Blob(chunks, { type: recState.mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+      };
+      vTrack.onended = () => this.stopRecording();
+      recorder.start(250);
+    }
+
+    stopRecording() {
+      const st = this.recState;
+      if (!st) return;
+      if (st.recorder && st.recorder.state !== "inactive") {
+        try { st.recorder.stop(); } catch (_) {}
+      } else {
+        clearInterval(st.timer);
+        try { st.displayStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        this.recording = false;
+        this.recState = null;
+        this.renderRecBtn();
       }
     }
 
@@ -4227,10 +4546,11 @@
     }
 
     renderSoundBtn() {
-      if (!this.sfx) return;
+      if (!this.sfx || !this.view) return;
+      const hr = this.view.hudRoot || this.view.root;
       const blocked = this.sfx.blocked;
-      const mb = this.view.root.querySelector('[data-a="music"]');
-      const tb = this.view.root.querySelector('[data-a="typing"]');
+      const mb = hr.querySelector('[data-a="music"]');
+      const tb = hr.querySelector('[data-a="typing"]');
       if (mb) {
         const tap = this.sfx.musicOn && blocked;
         const key = this.sfx.musicOn ? (tap ? "tap" : "on") : "off";
@@ -4358,14 +4678,16 @@
       this._setStatus([{ b: workers }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
       v.barFill.style.width = "100%";
       v.dots.textContent = "";
-      v.root.querySelector('[data-a="live"]').hidden = false;
-      v.root.querySelector('[data-a="replay"]').hidden = false;
-      v.root.querySelector('[data-a="tour"]').hidden = true;
-      v.root.querySelector('[data-a="speed"]').hidden = true;
+      const hr = v.hudRoot || v.root;
+      hr.querySelector('[data-a="live"]').hidden = false;
+      hr.querySelector('[data-a="replay"]').hidden = false;
+      hr.querySelector('[data-a="tour"]').hidden = true;
+      hr.querySelector('[data-a="speed"]').hidden = true;
       this.tour = false;
     }
 
     destroy(reveal) {
+      if (this.recording) this.stopRecording();
       unhidePage();
       if (this.sfx) {
         if (reveal) this.sfx.release();
@@ -4382,6 +4704,7 @@
         cancelAnimationFrame(this.raf);
         for (const u of this.unbinds || []) u();
         this.view.host.remove();
+        if (this.view.hudHost) this.view.hudHost.remove();
       };
       if (reveal) {
         this.engine.releasing = true;
@@ -4393,15 +4716,23 @@
         this.view.hud.classList.remove("on");
         setTimeout(() => {
           this.view.host.style.setProperty("opacity", "0", "important");
+          if (this.view.hudHost) this.view.hudHost.style.setProperty("opacity", "0", "important");
         }, 450);
         setTimeout(finish, 1150);
       } else {
         this.view.host.style.setProperty("transition", "opacity .25s ease", "important");
         this.view.host.style.setProperty("opacity", "0", "important");
+        if (this.view.hudHost) {
+          this.view.hudHost.style.setProperty("transition", "opacity .25s ease", "important");
+          this.view.hudHost.style.setProperty("opacity", "0", "important");
+        }
         this.dead = true;
         cancelAnimationFrame(this.raf);
         for (const u of this.unbinds || []) u();
-        setTimeout(() => this.view.host.remove(), 260);
+        setTimeout(() => {
+          this.view.host.remove();
+          if (this.view.hudHost) this.view.hudHost.remove();
+        }, 260);
       }
     }
   }
@@ -4455,7 +4786,9 @@
       a.dead = true;
       cancelAnimationFrame(a.raf);
       for (const u of a.unbinds || []) u();
+      if (a.recording) a.stopRecording();
       a.view.host.remove();
+      if (a.view.hudHost) a.view.hudHost.remove();
       if (a.sfx) a.sfx.close(0.1);
       // rebuild from where the first run started so screenshot crops line up again
       if (lastShot) a.env.scrollTo(lastShot.at.sy, lastShot.at.sx);

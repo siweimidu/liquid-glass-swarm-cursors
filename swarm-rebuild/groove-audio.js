@@ -117,6 +117,7 @@
       this.drumBus = drumBus;
       this.verb = verb;
       this.noiseBuf = this._noise(1.5);
+      this.mediaDest = null;
       this.t0 = this.now();
       this.grooveBase = this.t0;
       this.resume();
@@ -165,6 +166,15 @@
       if (this.clockOverride == null && this.ctx && this.ctx.state === "suspended" && typeof this.ctx.resume === "function") {
         this.ctx.resume().catch(() => {});
       }
+    }
+
+    getMediaStream() {
+      if (!this.ctx || !this.out || typeof this.ctx.createMediaStreamDestination !== "function") return null;
+      if (!this.mediaDest) {
+        this.mediaDest = this.ctx.createMediaStreamDestination();
+        this.out.connect(this.mediaDest);
+      }
+      return this.mediaDest.stream;
     }
 
     _impulse(secs, decay) {
