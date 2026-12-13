@@ -1824,13 +1824,16 @@
 .hm-saved-chip button:hover{opacity:1}
 .hm-saved-chip .hm-del{margin-left:2px;font-size:12px;line-height:1;opacity:.55}
 .hm-saved-chip .hm-del:hover{opacity:1;color:#ef4444}
+.hm-exp{display:inline-block;margin-left:5px;padding:1.5px 6px;border-radius:999px;font-style:normal;font-size:10px;font-weight:600;line-height:1.2;background:rgba(245,158,11,.16);color:#d97706;border:1px solid rgba(245,158,11,.36);vertical-align:1px}
+.stage[data-lg-theme="dark"] .hm-exp{background:rgba(251,191,36,.18);color:#fbbf24;border-color:rgba(251,191,36,.38)}
 .explain-world{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483000;pointer-events:none}
 .explain-world[hidden]{display:none}
 .explain-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
 .explain-layer[hidden]{display:none}
-.ex-box{position:absolute;border-radius:8px;border:1px solid rgba(10,132,255,.52);background:rgba(10,132,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);pointer-events:auto;box-sizing:border-box;transition:background .14s ease,border-color .14s ease}
-.ex-box:hover{background:rgba(10,132,255,.15);border-color:rgba(10,132,255,.95);z-index:20}
-.ex-tag{position:absolute;left:2px;top:2px;padding:1.5px 6px;border-radius:999px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(10px) saturate(180%);backdrop-filter:blur(10px) saturate(180%);color:var(--lg-accent);border:1px solid rgba(10,132,255,.42);box-shadow:0 2px 6px rgba(0,0,0,.14);font:600 10px/1.25 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;pointer-events:none}
+.ex-box{position:absolute;border-radius:5px;border:1px solid rgba(10,132,255,.72);background:rgba(10,132,255,.04);pointer-events:auto;box-sizing:border-box;transition:background .12s ease,border-color .12s ease}
+.ex-box:hover{background:rgba(10,132,255,.13);border-color:#0a84ff;z-index:30}
+.ex-tag{position:absolute;left:-1px;bottom:calc(100% + 1px);padding:1px 4.5px;border-radius:4px 4px 4px 0;background:rgba(10,132,255,.92);color:#fff;box-shadow:0 1px 4px rgba(10,132,255,.26);font:600 9px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;pointer-events:none;letter-spacing:-.01em}
+.ex-tag.ex-inside{bottom:auto;top:1px;left:1px;border-radius:3px}
 @media (max-width:720px){
   .hud{bottom:max(12px,env(safe-area-inset-bottom,12px));gap:5px;padding:6px 8px 6px 11px;font-size:11.5px;max-width:calc(100vw - 16px)}
   .hud .bar,.hud .dots{display:none}
@@ -2067,10 +2070,12 @@
     <div class="hm-row">
       <span class="hm-lbl">光标外形</span>
       <div class="hm-pills" data-list="cstyle">
-        <button data-a="cstyle" data-v="crystal">无色水晶</button>
-        <button data-a="cstyle" data-v="classic-glass">经典黑玻</button>
-        <button data-a="cstyle" data-v="vision">Vision</button>
-        <button data-a="cstyle" data-v="sky-glass">天蓝玻璃</button>
+        <button data-a="cstyle" data-v="crystal">水晶</button>
+        <button data-a="cstyle" data-v="classic-glass">黑曜</button>
+        <button data-a="cstyle" data-v="vision">光环</button>
+        <button data-a="cstyle" data-v="sky-glass">冰蓝</button>
+        <button data-a="cstyle" data-v="rainbow">炫彩</button>
+        <button data-a="cstyle" data-v="gold-glass">流金</button>
       </div>
     </div>
     <div class="hm-row">
@@ -2086,9 +2091,9 @@
   </div>
   <div class="hm-pane" data-pane="adv" hidden>
     <div class="hm-row">
-      <span class="hm-lbl">结构讲解</span>
+      <span class="hm-lbl">结构讲解<em class="hm-exp">实验性功能</em></span>
       <div class="hm-pills">
-        <button data-a="explain" title="显示整页真实 HTML 标签结构">结构讲解模式</button>
+        <button data-a="explain" title="实验性功能：显示整页真实 HTML 标签结构">结构讲解模式</button>
       </div>
     </div>
     <div class="hm-row">
@@ -3000,7 +3005,8 @@
         const size = atlas.size;
         const theme = this.theme || "light";
         const shapes = (LG && LG.SHAPES) || ["arrow"];
-        if (WASM && typeof WASM.packRenderCursors === "function") {
+        const isRainbow = atlas.cursorStyle === "rainbow";
+        if (!isRainbow && WASM && typeof WASM.packRenderCursors === "function") {
           const packed = WASM.packRenderCursors(E.cursors, vp, W, H, dpr);
           const pd = packed.data;
           for (let i = 0; i < packed.count; i++) {
@@ -3010,7 +3016,7 @@
             const [hx, hy] = HOT[shape] || HOT.arrow;
             const a = pd[o + 2] * cScale;
             const b = pd[o + 3] * cScale;
-            const sprite = atlas.getById(sid, theme, pd[o + 5] > 0.5);
+            const sprite = atlas.getById(sid, theme, pd[o + 5] > 0.5, i);
             ctx.setTransform(a, b, -b, a, pd[o], pd[o + 1]);
             ctx.drawImage(sprite, -(hx + pad), -(hy + pad), size, size);
           }
@@ -3023,7 +3029,7 @@
             if (Xpos < -64 || Ypos < -64 || Xpos > W + 64 || Ypos > H + 64) continue;
             const [hx, hy] = HOT[c.shape] || HOT.arrow;
             const s = (1 - c.press * 0.1) * cScale;
-            const sprite = atlas.get(c.shape, theme, c.press > 0.35);
+            const sprite = atlas.get(c.shape, theme, c.press > 0.35, c.id != null ? c.id : i);
             const rad = c.angle * DEG_TO_RAD;
             const cos = rad ? Math.cos(rad) * s : s;
             const sin = rad ? Math.sin(rad) * s : 0;
@@ -3255,6 +3261,7 @@
       this.tv = { x: 0, y: 0 };
       this.mouse = null;
       this.retired = 0;
+      this.peakActive = 0;
       this.doneCount = 0;
       this.waitCount = 0;
       this.vortexMode = false;
@@ -3421,7 +3428,10 @@
       for (const t of list) {
         const y = this.taskY(t);
         const u = y >= top && y <= bot ? 0 : y < top ? 1 : 2;
-        const s = u * 1e6 + (u === 1 ? top - y : y) * 0.6 + Math.abs(y - cy) * 0.4 - (t.spec.type === "guide" ? 5e5 : 0);
+        // 长文本/大块任务优先尽早分配，避免留到收尾阶段拖慢整体同步完成
+        const textLen = t.item && t.item.text ? Math.min(260, t.item.text.length) : 0;
+        const longJobBias = u === 0 ? textLen * 1800 : 0;
+        const s = u * 1e6 + (u === 1 ? top - y : y) * 0.6 + Math.abs(y - cy) * 0.4 - (t.spec.type === "guide" ? 5e5 : 0) - longJobBias;
         if (s < bestS) {
           bestS = s;
           best = t;
@@ -3518,7 +3528,8 @@
               c.leaving = true;
               c.gen = this.leave(c, true);
             }
-            if (c.gen.next(dt).done) {
+            const stepDt = c.task ? Math.min(0.14, dt * tailBoost) : dt;
+        if (c.gen.next(stepDt).done) {
               if (c.worked) this.retired++;
               const ix = this.cursors.indexOf(c);
               if (ix !== -1) this.cursors.splice(ix, 1);
@@ -3588,11 +3599,21 @@
       const workDemand = busy + avail.length;
       const want = workDemand === 0 ? 0 : clamp(Math.min(workDemand, den.max), Math.min(den.min, workDemand), den.max);
       const active = this.cursors.filter((c) => !c.leaving).length;
+      if (active > this.peakActive) this.peakActive = active;
       if (avail.length > 0 && active < want && avail.length > active - busy && this.spawnCooldown <= 0) {
         const left = Math.random() < 0.5;
         const p = this.fromViewport(left ? vp.ox - 40 : vp.ox + vp.vw + 40, vp.oy + rand(0.2, 0.8) * vp.vh);
         this.cursors.push(this.makeCursor(p.x, p.y));
         this.spawnCooldown = 0.025;
+      }
+
+      // 收尾同步加速：当前视口队列即将清空时，平滑提速仍在收尾的慢游标，使最后一批游标几乎同时齐刷刷完成
+      let tailBoost = 1;
+      if (avail.length === 0 && busy > 0) {
+        const ratio = clamp(1 - busy / Math.max(2, Math.min(den.max, 18)), 0, 1);
+        tailBoost = 1.75 + ratio * 2.4;
+      } else if (avail.length <= 4 && busy > 0) {
+        tailBoost = 1.35;
       }
 
       for (const c of this.cursors) {
@@ -3626,7 +3647,8 @@
           }
           if (!c.gen) c.gen = this.idle(c);
         }
-        if (c.gen.next(dt).done) {
+        const stepDt = c.task ? Math.min(0.14, dt * tailBoost) : dt;
+        if (c.gen.next(stepDt).done) {
           if (c.task) {
             c.task.state = "done";
             c.task.doneAt = this.time;
@@ -3663,7 +3685,8 @@
           c.ov = null;
           c.shape = "arrow";
           if (!c.gen) c.gen = this.leave(c, true);
-          if (c.gen.next(dt).done) {
+          const stepDt = c.task ? Math.min(0.14, dt * tailBoost) : dt;
+        if (c.gen.next(stepDt).done) {
             const ix = this.cursors.indexOf(c);
             if (ix !== -1) this.cursors.splice(ix, 1);
           }
@@ -3680,7 +3703,8 @@
             c.leaving = true;
             c.gen = this.leave(c, true);
           }
-          if (c.gen.next(dt).done) {
+          const stepDt = c.task ? Math.min(0.14, dt * tailBoost) : dt;
+        if (c.gen.next(stepDt).done) {
             const ix = this.cursors.indexOf(c);
             if (ix !== -1) this.cursors.splice(ix, 1);
           }
@@ -4832,33 +4856,69 @@
       const W = this.view.W || window.innerWidth || 1280;
       const H = this.view.H || window.innerHeight || 800;
       const PRIORITY = {
-        button: 11, a: 10, input: 10, select: 10, textarea: 10,
+        button: 12, a: 11, input: 11, select: 11, textarea: 11,
         h1: 11, h2: 10, h3: 9, h4: 8, header: 10, nav: 10,
-        img: 9, svg: 8, canvas: 10, video: 10, form: 8,
-        table: 8, th: 7, td: 6, p: 7, li: 6, section: 6, article: 6, footer: 8, span: 4, div: 3,
+        img: 9, canvas: 10, video: 10, form: 8,
+        table: 8, th: 7, td: 6, p: 7, li: 6, section: 6, article: 6, footer: 8, svg: 5, span: 3, div: 2,
       };
+      const INTERACTIVE = new Set(["button", "a", "input", "select", "textarea"]);
+      const LOW_INNER = new Set(["span", "div", "svg", "i", "b", "strong", "em", "small"]);
+      // 补充扫描真实 DOM 中的可见交互按钮与链接（覆盖纯图标按钮，避免遗漏）
+      const domSupp = [];
+      try {
+        const g = this.env.geom();
+        const nodes = document.querySelectorAll('button, a, [role="button"], input:not([type="hidden"]), select');
+        for (let i = 0; i < nodes.length && i < 600; i++) {
+          const el = nodes[i];
+          if (this.view.host && (this.view.host.contains(el) || (this.view.hudHost && this.view.hudHost.contains(el)))) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 16 || r.height < 14 || r.width > W * 0.92 || r.height > H * 0.8) continue;
+          const st = getComputedStyle(el);
+          if (st.visibility === "hidden" || st.display === "none" || parseFloat(st.opacity) < 0.05) continue;
+          const isFixed = st.position === "fixed";
+          const x = isFixed ? r.left : r.left - g.ox + g.sx;
+          const y = isFixed ? r.top : r.top - g.oy + g.sy;
+          domSupp.push({
+            layer: isFixed ? "over" : "world",
+            x, y, w: r.width, h: r.height,
+            meta: { tag: el.localName || "button", w: Math.round(r.width), h: Math.round(r.height), font: "", fs: Math.round(parseFloat(st.fontSize) || 13) },
+          });
+        }
+      } catch (_) {}
+
+      const allItems = [...domSupp, ...this.model.items];
       const buildLayer = (container, isWorld) => {
         if (!container) return;
         const cands = [];
-        for (const it of this.model.items) {
+        for (const it of allItems) {
           if (!it.meta || !it.meta.tag) continue;
           if (isWorld ? it.layer !== "world" : it.layer === "world") continue;
           const x = it.x;
           const y = it.y;
           const w = it.w;
           const h = it.h;
-          if (w < 18 || h < 14) continue;
+          if (w < 16 || h < 14) continue;
           if (w > W * 0.94 && h > H * 0.84) continue;
           const tag = it.meta.tag;
-          const prio = (PRIORITY[tag] || 4) * 1000 + Math.min(500, Math.sqrt(w * h));
+          const prio = (PRIORITY[tag] || 4) * 1000 + Math.min(400, Math.sqrt(w * h));
           cands.push({ x, y, w, h, meta: it.meta, prio });
         }
         cands.sort((a, b) => b.prio - a.prio);
         const picked = [];
-        const maxCount = isWorld ? 240 : 40;
+        const maxCount = isWorld ? 260 : 48;
         for (const c of cands) {
           if (picked.length >= maxCount) break;
-          const overlap = picked.some((p) => Math.abs(p.x - c.x) < 42 && Math.abs(p.y - c.y) < 18);
+          const tag = c.meta.tag;
+          // 剔除完全嵌套在已有 <button>/<a> 内部的冗余 <span>/<div>/<svg>，杜绝按钮内部标签重叠溢出
+          if (LOW_INNER.has(tag)) {
+            const insideBtn = picked.some(
+              (p) => INTERACTIVE.has(p.meta.tag) && c.x >= p.x - 3 && c.y >= p.y - 3 && c.x + c.w <= p.x + p.w + 3 && c.y + c.h <= p.y + p.h + 3
+            );
+            if (insideBtn) continue;
+          }
+          const dxMin = INTERACTIVE.has(tag) ? 16 : 36;
+          const dyMin = INTERACTIVE.has(tag) ? 14 : 18;
+          const overlap = picked.some((p) => Math.abs(p.x - c.x) < dxMin && Math.abs(p.y - c.y) < dyMin);
           if (overlap) continue;
           picked.push(c);
         }
@@ -4871,7 +4931,7 @@
           box.style.width = `${Math.round(p.w)}px`;
           box.style.height = `${Math.round(p.h)}px`;
           const tagEl = document.createElement("span");
-          tagEl.className = "ex-tag";
+          tagEl.className = "ex-tag" + (p.y < 16 ? " ex-inside" : "");
           const m = p.meta;
           tagEl.textContent = `<${m.tag}>`;
           box.title = `<${m.tag}>  ${m.w} × ${m.h} px${m.font ? ` · ${m.fs}px ${m.font}` : ""}`;
@@ -5196,9 +5256,9 @@
       } else {
         E.userDragBox = null;
         E.vortexMode = false;
-        const workers = E.cursors.filter((c) => c.worked).length + E.retired;
+        const peak = Math.max(E.peakActive || 0, E.cursors.filter((c) => !c.leaving).length);
         const secs = E.endTime && E.startTime ? (E.endTime - E.startTime).toFixed(1) : "0.0";
-        this._setStatus([{ b: workers }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
+        this._setStatus([{ b: peak }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
       }
       this.renderMenuUI();
     }
@@ -6092,7 +6152,7 @@
       const E = this.engine;
       const v = this.view;
       if (!E.ready) return;
-      const workers = E.cursors.filter((c) => c.worked).length + E.retired;
+      const liveCount = E.cursors.filter((c) => !c.leaving).length;
       const total = E.tasks.length;
       const done = E.doneCount;
       if (this.complete) return;
@@ -6101,7 +6161,7 @@
       } else {
         const pend = E.tasks.length - done;
         const below = E.tasks.some((t) => t.state === "wait" && t.layer === "world" && t.gate > E.frontier);
-        const parts = [{ b: workers }, " 游标", { sep: true }, { b: done.toLocaleString() }, ` / ${total.toLocaleString()} 图层`];
+        const parts = [{ b: liveCount }, " 游标", { sep: true }, { b: done.toLocaleString() }, ` / ${total.toLocaleString()} 图层`];
         if (below && pend && !this.tour && E.backlog() === 0) parts.push({ sep: true }, "滚动继续");
         this._setStatus(parts);
       }
@@ -6128,9 +6188,9 @@
       if (this.sfx) this.sfx.finale();
       const E = this.engine;
       const v = this.view;
-      const workers = E.cursors.filter((c) => c.worked).length + E.retired;
+      const peak = Math.max(E.peakActive || 0, E.cursors.filter((c) => !c.leaving).length);
       const secs = (E.endTime - E.startTime).toFixed(1);
-      this._setStatus([{ b: workers }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
+      this._setStatus([{ b: peak }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
       v.barFill.style.width = "100%";
       v.dots.textContent = "";
       const hr = v.hudRoot || v.root;

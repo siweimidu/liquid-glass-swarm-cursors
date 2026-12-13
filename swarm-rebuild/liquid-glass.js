@@ -16,7 +16,11 @@
     ultra: Object.freeze({ min: 16, max: 120, flock: 36, intro: 32 }),
   });
 
-  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass", "custom"]);
+  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass", "rainbow", "gold-glass", "custom"]);
+  const RAINBOW_COLORS = Object.freeze([
+    "#0D99FF", "#FF3B30", "#34C759", "#AF52DE", "#FF9500",
+    "#FF2D55", "#00C7BE", "#5856D6", "#EAB308", "#06B6D4",
+  ]);
   const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "custom"]);
 
   const DEFAULT_CONFIG = Object.freeze({
@@ -547,6 +551,43 @@
       };
     }
 
+    if (cursorStyle === "gold-glass") {
+      const fill = ctx.createLinearGradient(2, 1, 26, 27);
+      fill.addColorStop(0, "rgba(254,243,199,0.94)");
+      fill.addColorStop(0.45, "rgba(251,191,36,0.80)");
+      fill.addColorStop(1, "rgba(217,119,6,0.88)");
+      const facet = ctx.createLinearGradient(0, 0, 28, 28);
+      facet.addColorStop(0, "rgba(255,255,255,0.92)");
+      facet.addColorStop(0.55, "rgba(254,243,199,0.28)");
+      facet.addColorStop(1, "rgba(255,255,255,0.04)");
+      return {
+        fill,
+        facet,
+        rim: "rgba(255,251,235,0.98)",
+        bevel: "rgba(255,255,255,0.92)",
+        stroke: "rgba(255,251,235,0.96)",
+        outerHalo: "rgba(217,119,6,0.42)",
+        innerGlint: "rgba(255,255,255,0.98)",
+      };
+    }
+
+    if (cursorStyle.startsWith("rainbow:")) {
+      const hex = cursorStyle.slice(8) || "#0D99FF";
+      const facet = ctx.createLinearGradient(0, 0, 28, 28);
+      facet.addColorStop(0, "rgba(255,255,255,0.46)");
+      facet.addColorStop(0.65, "rgba(255,255,255,0.06)");
+      facet.addColorStop(1, "rgba(0,0,0,0.08)");
+      return {
+        fill: hex,
+        facet,
+        rim: "rgba(255,255,255,0.98)",
+        bevel: "rgba(255,255,255,0.72)",
+        stroke: hex,
+        outerHalo: "rgba(255,255,255,0.96)",
+        innerGlint: "rgba(255,255,255,0.95)",
+      };
+    }
+
     const fill = ctx.createLinearGradient(2, 1, 26, 27);
     if (dark) {
       fill.addColorStop(0, "rgba(255,255,255,0.68)");
@@ -827,12 +868,17 @@
       dark: [new Array(SHAPES.length), new Array(SHAPES.length)],
     };
     const byName = new Map();
-    for (const theme of ["light", "dark"]) {
-      for (const pressed of [0, 1]) {
-        for (let i = 0; i < SHAPES.length; i++) {
-          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey === "custom" ? "crystal" : styleKey);
-          byTheme[theme][pressed][i] = sprite;
-          byName.set(`${SHAPES[i]}:${theme}:${pressed}`, sprite);
+    const byColor = styleKey === "rainbow"
+      ? RAINBOW_COLORS.map((hex) => [0, 1].map((pr) => SHAPES.map((sh) => renderCursorSprite(sh, "light", pr === 1, scale, `rainbow:${hex}`))))
+      : null;
+    if (!byColor) {
+      for (const theme of ["light", "dark"]) {
+        for (const pressed of [0, 1]) {
+          for (let i = 0; i < SHAPES.length; i++) {
+            const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey === "custom" ? "crystal" : styleKey);
+            byTheme[theme][pressed][i] = sprite;
+            byName.set(`${SHAPES[i]}:${theme}:${pressed}`, sprite);
+          }
         }
       }
     }
@@ -872,10 +918,19 @@
       customSvg: cleanSvg,
       pad: SPRITE_PAD,
       size: SPRITE_LOGICAL,
-      get(shape, theme, pressed) {
+      get(shape, theme, pressed, colorIdx = 0) {
+        if (byColor) {
+          const si = SHAPES.indexOf(shape);
+          const ci = Math.abs(colorIdx | 0) % byColor.length;
+          return byColor[ci][pressed ? 1 : 0][si >= 0 ? si : 0] || byColor[ci][0][0];
+        }
         return byName.get(`${shape}:${theme === "dark" ? "dark" : "light"}:${pressed ? 1 : 0}`) || byName.get(`arrow:${theme === "dark" ? "dark" : "light"}:0`);
       },
-      getById(id, theme, pressed) {
+      getById(id, theme, pressed, colorIdx = 0) {
+        if (byColor) {
+          const ci = Math.abs(colorIdx | 0) % byColor.length;
+          return byColor[ci][pressed ? 1 : 0][id] || byColor[ci][0][0];
+        }
         const t = theme === "dark" ? "dark" : "light";
         return byTheme[t][pressed ? 1 : 0][id] || byTheme[t][0][0];
       },
