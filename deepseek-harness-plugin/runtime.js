@@ -5575,29 +5575,59 @@
 
     flockTarget() {
       if (this.mouse) return this.fromViewport(this.mouse.x, this.mouse.y);
-      const t = this.time;
       const vp = this.vp;
-      return this.fromViewport(vp.ox + vp.vw * (0.5 + 0.28 * Math.sin(t * 0.37)), vp.oy + vp.vh * (0.5 + 0.25 * Math.sin(t * 0.53 + 1)));
+      return this.fromViewport(vp.ox + vp.vw * 0.5, vp.oy + vp.vh * 0.5);
     }
 
     flock(dt) {
+      if (this.releasing) {
+        for (const c of [...this.cursors]) {
+          c.leaving = true;
+          c.follow = false;
+          c.ov = null;
+          c.shape = "arrow";
+          if (!c.gen) c.gen = this.leave(c, true);
+          if (c.gen.next(dt).done) {
+            const ix = this.cursors.indexOf(c);
+            if (ix !== -1) this.cursors.splice(ix, 1);
+          }
+        }
+        return;
+      }
+      if (!this.mouse) {
+        // 建站已完成且页面上没有用户鼠标：所有游标自动飞向右下角并消失
+        for (const c of [...this.cursors]) {
+          c.follow = false;
+          c.ov = null;
+          c.shape = "arrow";
+          if (!c.leaving || !c.gen) {
+            c.leaving = true;
+            c.gen = this.leave(c, true);
+          }
+          if (c.gen.next(dt).done) {
+            const ix = this.cursors.indexOf(c);
+            if (ix !== -1) this.cursors.splice(ix, 1);
+          }
+        }
+        return;
+      }
+      // 页面上有用户鼠标：取消离场，游标从右下角飞入并围绕当前鼠标位置呈圆形旋转
+      for (const c of this.cursors) {
+        if (c.leaving) {
+          c.leaving = false;
+          c.gen = null;
+          c.follow = true;
+        }
+      }
       const den = this.density || DEFAULT_DENSITY;
       this.spawnCooldown -= dt;
-      if (this.cursors.length < den.flock && this.spawnCooldown <= 0 && !this.releasing) {
+      if (this.cursors.length < den.flock && this.spawnCooldown <= 0) {
         const vp = this.vp;
-        const left = Math.random() < 0.5;
-        const p = this.fromViewport(left ? vp.ox - 30 : vp.ox + vp.vw + 30, vp.oy + rand(0.1, 0.9) * vp.vh);
+        const p = this.fromViewport(vp.ox + vp.vw + 36 + rand(0, 48), vp.oy + vp.vh + 36 + rand(0, 48));
         const c = this.makeCursor(p.x, p.y);
         c.follow = true;
         this.cursors.push(c);
         this.spawnCooldown = 0.025;
-      }
-      if (this.releasing) {
-        for (const c of [...this.cursors]) {
-          if (!c.gen) c.gen = this.leave(c);
-          if (c.gen.next(dt).done) this.cursors.splice(this.cursors.indexOf(c), 1);
-        }
-        return;
       }
       this.follow(dt, this.cursors);
     }
@@ -5820,7 +5850,34 @@
       }
     }
 
-    *leave(c) {
+    *leave(c, toBottomRight = false) {
+      if (toBottomRight) {
+        const ox = rand(68, 130);
+        const oy = rand(68, 130);
+        const prev = { x: c.x, y: c.y };
+        yield* this.moveTo(
+          c,
+          () => {
+            const vp = this.vp;
+            return this.fromViewport(vp.ox + vp.vw + ox, vp.oy + vp.vh + oy);
+          },
+          {
+            speed: 1.05,
+            onStep: () => {
+              const dx = c.x - prev.x;
+              const dy = c.y - prev.y;
+              if (Math.hypot(dx, dy) > 0.3) {
+                const targetAngle = (Math.atan2(dy, dx) * 180) / Math.PI + 128;
+                const d = ((((targetAngle - c.angle + 540) % 360) + 360) % 360) - 180;
+                c.angle += d * 0.25;
+              }
+              prev.x = c.x;
+              prev.y = c.y;
+            },
+          },
+        );
+        return;
+      }
       const right = c.x > this.vp.sx + this.vp.vw / 2;
       yield* this.moveTo(
         c,
@@ -6967,10 +7024,13 @@
         if (!this.freePlay) return;
         toggleVortex(e.clientX, e.clientY);
       });
-      on(document.documentElement, "pointerleave", () => {
+      const clearMouse = () => {
         this.engine.mouse = null;
         if (this.view.unhideBtn) this.view.unhideBtn.classList.remove("visible");
-      });
+      };
+      on(document.documentElement, "pointerleave", clearMouse);
+      on(document.documentElement, "mouseleave", clearMouse);
+      on(window, "blur", clearMouse);
       on(window, "keydown", (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();

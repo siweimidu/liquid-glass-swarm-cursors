@@ -156,9 +156,11 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-vf", "fps=30,scale=1280:800:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", outMp4],
     { stdio: "pipe" }
   );
+  const totalSec = frames.reduce((s, f, idx) => s + (idx < frames.length - 1 ? Math.max(0.02, Math.min(0.5, frames[idx + 1].ts - f.ts)) : 0.25), 0);
+  const sheetFps = (5.6 / Math.max(2, totalSec)).toFixed(4);
   execFileSync(
     FFMPEG,
-    ["-y", "-i", outMp4, "-vf", "fps=0.75,scale=640:400,tile=3x2", "-frames:v", "1", outSheet],
+    ["-y", "-i", outMp4, "-vf", `fps=${sheetFps},scale=640:400,tile=3x2`, "-frames:v", "1", outSheet],
     { stdio: "pipe" }
   );
 
@@ -184,6 +186,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
 }
 
 (async () => {
+  const repoOnly = process.argv.includes("--repo-only");
   fs.mkdirSync(REC_DIR, { recursive: true });
   const srv = await startStaticServer(4179);
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "lg-chrome4-"));
@@ -219,6 +222,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     cdp.on("Runtime.exceptionThrown", (p) => consoleErrors.push(p.exceptionDetails?.text || "exception"));
 
+    if (!repoOnly) {
     // 1. Light demo (default 48->120)
     const rLight = await recordScenario(cdp, "demo-light", async () => {
       await cdp.send("Page.navigate", { url: "http://127.0.0.1:4179/demo/index.html" });
@@ -260,29 +264,105 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       return { stats: stats.result?.value };
     });
     console.log("Recorded:", JSON.stringify(rDark));
+    }
 
     // 3. Real GitHub Repo page recording (with GIF for README!)
     await cdp.send("Page.navigate", { url: "https://github.com/siweimidu/liquid-glass-swarm-cursors" });
     await sleep(3200);
     const rRepo = await recordScenario(cdp, "github-repo-demo", async () => {
-      await sleep(400);
+      await sleep(350);
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       await cdp.send("Runtime.evaluate", {
-        expression: `window.__swarmShot = "data:image/png;base64,${shot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", swarmDensity: "dense", refraction: true, dispersion: true, showRulers: true, ripples: true, musicOn: true, typingOn: true };`,
+        expression: `window.__swarmShot = "data:image/png;base64,${shot.data}"; window.__swarmHidden = false; window.__swarmGlassConfig = { preset: "clear", theme: "auto", cursorStyle: "crystal", swarmDensity: "standard", refraction: true, dispersion: true, showRulers: true, ripples: true, musicOn: true, typingOn: true };`,
       });
       await cdp.send("Runtime.evaluate", { expression: wasmCode });
       await cdp.send("Runtime.evaluate", { expression: lgCode });
       await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
-      await sleep(2000);
-      await sweepMouse(cdp, [[320, 260], [680, 340], [920, 480], [540, 560], [640, 380]], 6200);
-      const stats = await cdp.send("Runtime.evaluate", {
-        expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
-        returnByValue: true,
+
+      // Wait for build to start and run cleanly at 3x so full viewport rebuild completes on camera
+      for (let i = 0; i < 60; i++) {
+        await sleep(150);
+        const st = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(() => { const a = window.__swarmRebuild?.app; if (a?.engine?.started) a.engine.speed = 3; return { started: !!a?.engine?.started }; })()`,
+        });
+        if (st.result?.value?.started) break;
+      }
+
+      // Wait until ALL visible viewport tasks finish (backlog === 0) so the page is genuinely finished on camera
+      for (let i = 0; i < 75; i++) {
+        await sleep(200);
+        const st = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(() => {
+            const a = window.__swarmRebuild?.app;
+            const e = a?.engine;
+            if (!e) return { done: true };
+            if (e.started) e.speed = 3;
+            return { backlog: e.backlog(), active: e.cursors.filter(c => !!c.task).length, complete: !!a.complete };
+          })()`,
+        });
+        const v = st.result?.value;
+        if (!v || v.complete || (v.backlog === 0 && v.active === 0)) break;
+      }
+
+      // Flush unrendered below-the-fold tasks (> frontier) and wait until onComplete() & flocking activate
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => {
+          const e = window.__swarmRebuild?.app?.engine;
+          if (!e) return;
+          for (const t of e.tasks) {
+            if (t.state === "wait" && t.gate > e.frontier) {
+              t.state = "done";
+              t.doneAt = e.time;
+              e.waitCount = Math.max(0, e.waitCount - 1);
+              e.doneCount++;
+              if (t.item) { t.item.done = true; t.item.mode = "own"; if (t.item.total) t.item.shown = t.item.total; }
+            }
+          }
+        })()`,
       });
-      return { stats: stats.result?.value };
+
+      for (let i = 0; i < 40; i++) {
+        await sleep(120);
+        const st = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(() => { const a = window.__swarmRebuild?.app; return { complete: !!a?.complete, flocking: !!a?.engine?.flocking }; })()`,
+        });
+        if (st.result?.value?.complete && st.result?.value?.flocking) break;
+      }
+
+      // Phase A: User mouse ON the page -> cursors spawn/orbit in a clean circle around the pointer (~2.4s)
+      await sweepMouse(cdp, [[640, 390], [652, 396], [640, 408], [628, 396], [640, 390]], 2400);
+      const midStats = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? { complete: !!window.__swarmRebuild.app.complete, flocking: !!e.flocking, hasMouse: !!e.mouse, cursorsDuringHover: e.cursors.length } : null; })()`,
+      });
+
+      // Phase B: User mouse LEAVES the page -> all cursors stream smoothly toward bottom-right and disappear cleanly (~2.8s)
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => { const e = window.__swarmRebuild?.app?.engine; if (e) e.mouse = null; })()`,
+      });
+      for (let i = 0; i < 30; i++) {
+        await sleep(120);
+        const st = await cdp.send("Runtime.evaluate", {
+          returnByValue: true,
+          expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? e.cursors.length : 0; })()`,
+        });
+        if (st.result?.value === 0) break;
+      }
+      await sleep(850); // Hold 0.85s showing 100% clean finished page with zero cursors
+
+      const endStats = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, complete: !!a.complete, cursorsAfterLeave: a.engine?.cursors?.length ?? -1, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
+      });
+      return { midStats: midStats.result?.value, stats: endStats.result?.value };
     }, true);
     console.log("Recorded:", JSON.stringify(rRepo));
+
+    if (!repoOnly) {
 
     // 4. Real site: vault.hyperiux.com
     await cdp.send("Page.navigate", { url: "https://vault.hyperiux.com/effects/cursor-effects/liquid-glass-cursor" });
@@ -321,13 +401,16 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
     await sleep(500);
     const optShot = await cdp.send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(path.join(REC_DIR, "options-preview.png"), Buffer.from(optShot.data, "base64"));
+    }
 
     console.log("Console errors:", JSON.stringify(consoleErrors));
     cdp.close();
   } finally {
     try { chrome.kill(); } catch (_) {}
+    try { srv.closeAllConnections && srv.closeAllConnections(); } catch (_) {}
     srv.close();
     await sleep(350);
     try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (_) {}
+    process.exit(0);
   }
 })();

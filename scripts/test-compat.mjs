@@ -342,6 +342,49 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
     }
     console.log("BOOT_MODE_CHECK:", JSON.stringify({ ...bootMid, exitedCleanly, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
 
+    // 5) Post-completion pointer leave (drain to 0 cursors via bottom-right) & return-to-orbit check
+    errs.length = 0;
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4183/demo/index.html" });
+    await sleep(600);
+    await cdp.send("Runtime.evaluate", { expression: wasmCode });
+    await cdp.send("Runtime.evaluate", { expression: lgCode });
+    await cdp.send("Runtime.evaluate", { expression: grooveCode });
+    await cdp.send("Runtime.evaluate", { expression: swarmCode });
+    for (let i = 0; i < 40; i++) {
+      await sleep(200);
+      const st = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => {
+          const a = window.__swarmRebuild?.app;
+          const e = a?.engine;
+          if (!e) return false;
+          if (e.started) e.speed = 4;
+          if (e.started && e.backlog() === 0 && e.cursors.every(c => !c.task)) {
+            for (const t of e.tasks) if (t.state === "wait") { t.state = "done"; t.doneAt = e.time; e.waitCount = Math.max(0, e.waitCount - 1); e.doneCount++; }
+          }
+          return !!a.complete && !!e.flocking;
+        })()`,
+      });
+      if (st.result?.value) break;
+    }
+    await cdp.send("Runtime.evaluate", { expression: `(() => { const e = window.__swarmRebuild?.app?.engine; if (e) e.mouse = null; })()` });
+    let zeroAfterLeave = false;
+    for (let i = 0; i < 30; i++) {
+      await sleep(120);
+      const st = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `window.__swarmRebuild?.app?.engine?.cursors?.length ?? -1`,
+      });
+      if (st.result?.value === 0) { zeroAfterLeave = true; break; }
+    }
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 640, y: 380 });
+    await sleep(700);
+    const orbitRes = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? { hasMouse: !!e.mouse, cursorsReturned: e.cursors.length } : null; })()`,
+    });
+    console.log("POST_COMPLETE_ORBIT_CHECK:", JSON.stringify({ zeroAfterLeave, ...orbitRes.result?.value, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
+
     cdp.close();
   } finally {
     try { chrome.kill(); } catch (_) {}

@@ -88,7 +88,7 @@ assert.equal(mktRes.status, 200);
 const mkt = await mktRes.json();
 assert.equal(mkt.format, 1);
 assert.equal(mkt.plugins[0].name, "dsh-liquid-glass-cursors");
-assert.equal(mkt.plugins[0].versions[0].version, "5.0.0");
+assert.equal(mkt.plugins[0].versions[0].version, "5.0.1");
 
 const redirRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/`, { redirect: "manual" });
 assert.equal(redirRes.status, 302);
