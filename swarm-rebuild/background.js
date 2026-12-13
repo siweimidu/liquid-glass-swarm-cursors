@@ -112,6 +112,8 @@ async function run(tab, { auto, documentId, stopOnly }) {
     const mergedCfg = {
       preset: "clear",
       theme: "auto",
+      cursorStyle: "crystal",
+      soundPack: "groove",
       swarmDensity: "standard",
       refraction: true,
       dispersion: true,
@@ -119,6 +121,10 @@ async function run(tab, { auto, documentId, stopOnly }) {
       ripples: true,
       musicOn: true,
       typingOn: true,
+      musicVol: 0.85,
+      typingVol: 0.95,
+      customMusicUrl: "",
+      customTypingUrl: "",
       recordShowHud: false,
       ...(glassConfig || {}),
     };

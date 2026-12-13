@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Liquid Glass Cursors">
+  <defs>
+    <linearGradient id="lg-sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0f2fe"/>
+      <stop offset="0.55" stop-color="#bae6fd"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <linearGradient id="lg-glass" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0.48"/>
+    </linearGradient>
+    <linearGradient id="lg-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#0284c7" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#lg-sky)"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="15.25" fill="url(#lg-glass)" stroke="url(#lg-rim)" stroke-width="1.5"/>
+  <ellipse cx="26" cy="14" rx="15" ry="5" fill="#ffffff" fill-opacity="0.7"/>
+  <!-- Main liquid-glass arrow cursor (strictly sky-blue + white palette) -->
+  <path d="M22 17 L22 46 L29.4 39.2 L34.6 50 L39.2 47.8 L34 37.2 L44 36.8 Z"
+        fill="#ffffff" fill-opacity="0.88" stroke="#0284c7" stroke-width="1.9" stroke-linejoin="round"/>
+  <!-- Small trailing glass cursor -->
+  <path d="M41 18 L41 29 L44.4 26 L46.6 30.6 L48.8 29.5 L46.5 24.9 L50.8 24.7 Z"
+        fill="#ffffff" fill-opacity="0.76" stroke="#0ea5e9" stroke-width="1.35" stroke-linejoin="round"/>
+</svg>

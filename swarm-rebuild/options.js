@@ -6,6 +6,8 @@ const $ = (s) => document.querySelector(s);
 const radios = [...document.querySelectorAll('input[name="mode"]')];
 const presetRadios = [...document.querySelectorAll('input[name="preset"]')];
 const themeRadios = [...document.querySelectorAll('input[name="theme"]')];
+const cursorStyleRadios = [...document.querySelectorAll('input[name="cursorStyle"]')];
+const soundPackRadios = [...document.querySelectorAll('input[name="soundPack"]')];
 const densityRadios = [...document.querySelectorAll('input[name="density"]')];
 const chkRefract = $("#opt-refraction");
 const chkDisp = $("#opt-dispersion");
@@ -13,12 +15,24 @@ const chkRulers = $("#opt-rulers");
 const chkRipples = $("#opt-ripples");
 const chkMusic = $("#opt-music");
 const chkTyping = $("#opt-typing");
+const rngMusicVol = $("#opt-music-vol");
+const rngTypingVol = $("#opt-typing-vol");
+const lblMusicVol = $("#lbl-mvol");
+const lblTypingVol = $("#lbl-tvol");
+const inpCustomMusic = $("#opt-custom-music");
+const inpCustomTyping = $("#opt-custom-typing");
+const fileCustomMusic = $("#file-custom-music");
+const fileCustomTyping = $("#file-custom-typing");
+const clrCustomMusic = $("#clr-custom-music");
+const clrCustomTyping = $("#clr-custom-typing");
 const chkRecordHud = $("#opt-record-hud");
 let current = "off";
 
 const DEFAULT_GLASS = {
   preset: "clear",
   theme: "auto",
+  cursorStyle: "crystal",
+  soundPack: "groove",
   swarmDensity: "standard",
   refraction: true,
   dispersion: true,
@@ -26,6 +40,10 @@ const DEFAULT_GLASS = {
   ripples: true,
   musicOn: true,
   typingOn: true,
+  musicVol: 0.85,
+  typingVol: 0.95,
+  customMusicUrl: "",
+  customTypingUrl: "",
   recordShowHud: false,
 };
 
@@ -168,6 +186,8 @@ async function renderGlass() {
   const cfg = await loadGlassConfig();
   for (const r of presetRadios) r.checked = r.value === cfg.preset;
   for (const r of themeRadios) r.checked = r.value === cfg.theme;
+  for (const r of cursorStyleRadios) r.checked = r.value === (cfg.cursorStyle || "crystal");
+  for (const r of soundPackRadios) r.checked = r.value === (cfg.soundPack || "groove");
   for (const r of densityRadios) r.checked = r.value === (cfg.swarmDensity || "standard");
   if (chkRefract) chkRefract.checked = !!cfg.refraction;
   if (chkDisp) {
@@ -178,6 +198,20 @@ async function renderGlass() {
   if (chkRipples) chkRipples.checked = !!cfg.ripples;
   if (chkMusic) chkMusic.checked = !!cfg.musicOn;
   if (chkTyping) chkTyping.checked = !!cfg.typingOn;
+  const mv = Math.round((typeof cfg.musicVol === "number" ? cfg.musicVol : 0.85) * 100);
+  const tv = Math.round((typeof cfg.typingVol === "number" ? cfg.typingVol : 0.95) * 100);
+  if (rngMusicVol) rngMusicVol.value = String(mv);
+  if (lblMusicVol) lblMusicVol.textContent = `${mv}%`;
+  if (rngTypingVol) rngTypingVol.value = String(tv);
+  if (lblTypingVol) lblTypingVol.textContent = `${tv}%`;
+  if (inpCustomMusic) {
+    const u = cfg.customMusicUrl || "";
+    inpCustomMusic.value = u.startsWith("data:") ? "[已载入本地音频]" : u;
+  }
+  if (inpCustomTyping) {
+    const u = cfg.customTypingUrl || "";
+    inpCustomTyping.value = u.startsWith("data:") ? "[已载入本地音效]" : u;
+  }
   if (chkRecordHud) chkRecordHud.checked = !!cfg.recordShowHud;
 }
 
@@ -188,11 +222,31 @@ async function saveGlass(patch) {
   else if ((patch.preset === "clear" || patch.preset === "frosted") && patch.showRulers === undefined) next.showRulers = true;
   await storeGlassConfig(next);
   await renderGlass();
-  say("液态玻璃光学与音频设置已保存。");
+  say("液态玻璃光学、光标与音频设置已保存。");
+}
+
+function bindLocalAudioFile(inputEl, fieldKey) {
+  if (!inputEl) return;
+  inputEl.addEventListener("change", () => {
+    const file = inputEl.files && inputEl.files[0];
+    inputEl.value = "";
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      say("音频文件超过 2MB，建议使用外置 URL 或压缩后上传。");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") saveGlass({ [fieldKey]: reader.result });
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 for (const r of presetRadios) r.addEventListener("change", () => r.checked && saveGlass({ preset: r.value }));
 for (const r of themeRadios) r.addEventListener("change", () => r.checked && saveGlass({ theme: r.value }));
+for (const r of cursorStyleRadios) r.addEventListener("change", () => r.checked && saveGlass({ cursorStyle: r.value }));
+for (const r of soundPackRadios) r.addEventListener("change", () => r.checked && saveGlass({ soundPack: r.value }));
 for (const r of densityRadios) r.addEventListener("change", () => r.checked && saveGlass({ swarmDensity: r.value }));
 if (chkRefract) chkRefract.addEventListener("change", () => saveGlass({ refraction: chkRefract.checked }));
 if (chkDisp) chkDisp.addEventListener("change", () => saveGlass({ dispersion: chkDisp.checked }));
@@ -200,6 +254,36 @@ if (chkRulers) chkRulers.addEventListener("change", () => saveGlass({ showRulers
 if (chkRipples) chkRipples.addEventListener("change", () => saveGlass({ ripples: chkRipples.checked }));
 if (chkMusic) chkMusic.addEventListener("change", () => saveGlass({ musicOn: chkMusic.checked }));
 if (chkTyping) chkTyping.addEventListener("change", () => saveGlass({ typingOn: chkTyping.checked }));
+if (rngMusicVol) {
+  rngMusicVol.addEventListener("input", () => {
+    if (lblMusicVol) lblMusicVol.textContent = `${rngMusicVol.value}%`;
+    saveGlass({ musicVol: Number(rngMusicVol.value) / 100 });
+  });
+}
+if (rngTypingVol) {
+  rngTypingVol.addEventListener("input", () => {
+    if (lblTypingVol) lblTypingVol.textContent = `${rngTypingVol.value}%`;
+    saveGlass({ typingVol: Number(rngTypingVol.value) / 100 });
+  });
+}
+if (inpCustomMusic) {
+  inpCustomMusic.addEventListener("change", () => {
+    const val = inpCustomMusic.value.trim();
+    if (val === "[已载入本地音频]") return;
+    saveGlass({ customMusicUrl: val });
+  });
+}
+if (inpCustomTyping) {
+  inpCustomTyping.addEventListener("change", () => {
+    const val = inpCustomTyping.value.trim();
+    if (val === "[已载入本地音效]") return;
+    saveGlass({ customTypingUrl: val });
+  });
+}
+bindLocalAudioFile(fileCustomMusic, "customMusicUrl");
+bindLocalAudioFile(fileCustomTyping, "customTypingUrl");
+if (clrCustomMusic) clrCustomMusic.addEventListener("click", () => saveGlass({ customMusicUrl: "" }));
+if (clrCustomTyping) clrCustomTyping.addEventListener("click", () => saveGlass({ customTypingUrl: "" }));
 if (chkRecordHud) chkRecordHud.addEventListener("change", () => saveGlass({ recordShowHud: chkRecordHud.checked }));
 
 renderGlass();

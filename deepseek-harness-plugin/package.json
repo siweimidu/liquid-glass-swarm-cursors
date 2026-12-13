@@ -1,36 +1,55 @@
 {
   "name": "dsh-liquid-glass-cursors",
-  "version": "4.4.0",
-  "description": "DeepSeek Harness (dsh) 液态玻璃流动鼠标适配插件：支持一键生成扩展配置、无头纯净录屏方案、部署双通道音频中文 Skill 与 Web 端液态玻璃快捷按钮。",
+  "version": "5.0.0",
   "type": "module",
-  "main": "./src/index.js",
   "exports": {
-    ".": "./src/index.js",
-    "./web": "./src/web-client.js"
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./runtime.js": "./runtime.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
-  "engines": {
-    "node": ">=20",
-    "dsh": ">=0.1.5-alpha.1"
-  },
+  "files": [
+    "index.js",
+    "client.js",
+    "runtime.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
   "dsh": {
-    "manifestVersion": 1,
     "bundle": {
-      "patch": "./cordis.patch.yml",
-      "listedByDefault": true
+      "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
-      "entry": "./src/web-client.js"
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-sidebar-browser",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
     }
   },
+  "description": "Liquid Glass Cursors · 液态玻璃游标网页重构动画插件（DeepSeek Harness 侧边栏零按钮自动播放版）：AI 写入或修改网页时，自动在右侧预览页从空白画布用苹果风无色水晶游标群逐块重塑页面，完成后自动退场，不留多余悬浮按钮。",
   "keywords": [
-    "deepseek-harness",
+    "dsh",
     "dsh-plugin",
-    "cordis",
     "liquid-glass",
-    "cursor-animation",
-    "dual-audio"
+    "cursor",
+    "animation",
+    "web-dev"
   ],
   "author": "siweimidu",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/siweimidu/liquid-glass-swarm-cursors.git"
+  },
+  "homepage": "https://github.com/siweimidu/liquid-glass-swarm-cursors",
+  "bugs": {
+    "url": "https://github.com/siweimidu/liquid-glass-swarm-cursors/issues"
+  }
 }

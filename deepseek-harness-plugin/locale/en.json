@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Liquid Glass Cursors · Page Boot Animation",
+    "description": "Automatically renders a zero-button Apple-style Liquid Glass swarm cursor reconstruction animation in the DeepSeek Harness sidebar preview whenever an HTML page is created or updated, then fades out leaving a clean interactive page."
+  }
+}

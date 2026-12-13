@@ -145,7 +145,7 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
     const extId = extTarget ? new URL(extTarget.url).hostname : null;
     console.log("EXT_ID:", extId || "none");
 
-    // Probe extension service worker ensureOffscreenAudio + offscreen AudioContext state!
+    // Probe extension service worker ensureOffscreenAudio + offscreen AudioContext state + v5.0.0 soundPack init!
     let offscreenAudioState = "skipped";
     if (extId) {
       const pageForOpt = list.find((t) => t.type === "page") || list[0];
@@ -163,9 +163,11 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
           const p = chrome.runtime.connect({ name: "swarm-audio" });
           const st = await new Promise((res) => {
             p.onMessage.addListener((m) => { if (m && m.type === "state") res(m); });
-            p.postMessage({ cmd: "init", musicOn: true, typingOn: true });
+            p.postMessage({ cmd: "init", musicOn: true, typingOn: true, soundPack: "upstream", musicVol: 0.85, typingVol: 0.95 });
             setTimeout(() => res({ timeout: true }), 1500);
           });
+          p.postMessage({ cmd: "setSoundPack", pack: "lofi" });
+          p.postMessage({ cmd: "setVolumes", musicVol: 0.7, typingVol: 0.8 });
           p.postMessage({ cmd: "close", fade: 0.05 });
           return st;
         })()`,
@@ -229,12 +231,26 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
           const bTour = hr ? hr.querySelector('[data-a="tour"]')?.textContent : null;
           const bRec = hr ? hr.querySelector('[data-a="rec"]') : null;
           const bRecHud = hr ? hr.querySelector('[data-a="rec-hud"]')?.textContent : null;
+          const bMore = hr ? hr.querySelector('[data-a="more"]') : null;
           const hasDualHost = !!(a && a.view && a.view.host && a.view.hudHost && a.view.host !== a.view.hudHost && a.view.root && !a.view.root.querySelector(".hud"));
+          let menuWorks = false;
+          if (a && hr && bMore) {
+            bMore.click();
+            const menuOpen = !a.view.hudMenu.hidden;
+            const packBtn = hr.querySelector('[data-a="pack"][data-v="upstream"]');
+            const csBtn = hr.querySelector('[data-a="cstyle"][data-v="sky-glass"]');
+            if (packBtn) packBtn.click();
+            if (csBtn) csBtn.click();
+            menuWorks = menuOpen && a.sfx?.soundPack === "upstream" && a.view?.cursorAtlas?.cursorStyle === "sky-glass";
+            bMore.click();
+          }
           return {
             hasApp: !!a,
             hasDualHost,
             hasRecBtn: !!bRec,
             recHudLabel: bRecHud,
+            hasMoreBtn: !!bMore,
+            menuWorks,
             backend: w && w.backend,
             items: a && a.model ? a.model.items.length : 0,
             tasks: a && a.model ? a.model.tasks.length : 0,
@@ -251,11 +267,88 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
       const jsExcs = errs.filter((e) => e.startsWith("EXC:"));
       console.log("SITE_CHECK:", url, JSON.stringify({ ...res.result.value, cspImgErrCount: cspImgErrs.length, jsExcs }));
     }
+
+    // 3) Mobile viewport (390x844 touch) adaptive HUD & density check
+    errs.length = 0;
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
+    });
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4183/demo/index.html" });
+    await sleep(700);
+    await cdp.send("Runtime.evaluate", { expression: wasmCode });
+    await cdp.send("Runtime.evaluate", { expression: lgCode });
+    await cdp.send("Runtime.evaluate", { expression: grooveCode });
+    await cdp.send("Runtime.evaluate", { expression: swarmCode });
+    await sleep(2400);
+    const mobCheck = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const a = window.__swarmRebuild && window.__swarmRebuild.app;
+        const r = a && a.view && a.view.hud ? a.view.hud.getBoundingClientRect() : null;
+        return {
+          hasApp: !!a,
+          vw: window.innerWidth,
+          hudW: r ? Math.round(r.width) : -1,
+          hudLeft: r ? Math.round(r.left) : -1,
+          hudRight: r ? Math.round(r.right) : -1,
+          fitsMobile: !!(r && r.left >= 0 && r.right <= window.innerWidth),
+          densityMax: a && a.engine ? a.engine.density.max : -1,
+        };
+      })()`,
+    });
+    console.log("MOBILE_CHECK:", JSON.stringify({ ...mobCheck.result.value, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+
+    // 4) Standalone zero-button boot bundle (dist/liquid-glass-boot.js) verification
+    errs.length = 0;
+    const bootCode = fs.readFileSync(path.join(ROOT, "dist", "liquid-glass-boot.js"), "utf8");
+    await cdp.send("Page.navigate", { url: "http://127.0.0.1:4183/demo/index.html" });
+    await sleep(600);
+    await cdp.send("Runtime.evaluate", {
+      expression: `window.__swarmBootMode = true; window.__swarmBootConfig = { autoExitMs: 250, soundOn: false };`,
+    });
+    await cdp.send("Runtime.evaluate", { expression: bootCode });
+    let bootMid = { hasApp: false, hasRebuildHost: false, hudHostCount: 0, bootMode: false };
+    for (let i = 0; i < 30; i++) {
+      await sleep(250);
+      const st = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => {
+          const a = window.__swarmRebuild && window.__swarmRebuild.app;
+          if (a && a.engine && a.engine.started) a.engine.speed = 3;
+          return {
+            hasApp: !!a,
+            started: !!(a && a.engine && a.engine.started),
+            hasRebuildHost: !!document.querySelector('[data-swarm-rebuild]'),
+            hudHostCount: document.querySelectorAll('[data-swarm-hud]').length,
+            bootMode: !!window.__swarmBootMode,
+          };
+        })()`,
+      });
+      bootMid = st.result.value;
+      if (bootMid.started) break;
+    }
+    let exitedCleanly = false;
+    for (let i = 0; i < 50; i++) {
+      await sleep(250);
+      const st = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `({ hasApp: !!(window.__swarmRebuild && window.__swarmRebuild.app), hosts: document.querySelectorAll('[data-swarm-rebuild], [data-swarm-hud]').length })`,
+      });
+      if (!st.result.value.hasApp && st.result.value.hosts === 0) {
+        exitedCleanly = true;
+        break;
+      }
+    }
+    console.log("BOOT_MODE_CHECK:", JSON.stringify({ ...bootMid, exitedCleanly, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
+
     cdp.close();
   } finally {
     try { chrome.kill(); } catch (_) {}
+    try { srv.closeAllConnections && srv.closeAllConnections(); } catch (_) {}
     srv.close();
     await sleep(350);
     try { fs.rmSync(prof, { recursive: true, force: true }); } catch (_) {}
+    process.exit(0);
   }
 })();

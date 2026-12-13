@@ -2,8 +2,9 @@
 <html lang="zh-CN" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google" content="notranslate">
-<title>Liquid Glass Cursors — 光学与音效设置</title>
+<title>Liquid Glass Cursors — 光学、光标与音频设置</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f8fafc'/%3E%3Cstop offset='1' stop-color='%2394a3b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 8l14 7-6 2-2 6z' fill='%23ffffff' fill-opacity='.9'/%3E%3C/svg%3E">
 <style>
   :root {
@@ -46,13 +47,32 @@
   }
   body {
     margin: 0 auto;
-    padding: 24px 24px 32px;
-    min-width: 420px;
+    padding: 20px 18px 32px;
+    width: 100%;
     max-width: 580px;
     min-height: 100vh;
     font: 13px/1.5 var(--font);
     color: var(--fg);
     -webkit-font-smoothing: antialiased;
+  }
+  .vol-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .vol-box { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-sub); }
+  .vol-box b { color: var(--fg); font-weight: 600; }
+  .vol-box input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .custom-aud { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .aud-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .aud-line input[type="url"], .aud-line input[type="text"] {
+    flex: 1 1 180px; min-width: 0; padding: 7px 11px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--chip); color: var(--fg); font: inherit; outline: none;
+  }
+  .aud-line input:focus { border-color: var(--accent); }
+  .file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+  .file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  @media (max-width: 560px) {
+    body { padding: 14px 12px 24px; }
+    .panel { padding: 13px; border-radius: 16px; }
+    .seg-row-4 { grid-template-columns: repeat(2, 1fr); }
+    .vol-row { grid-template-columns: 1fr; }
   }
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
   h1 { margin: 0; font-size: 16.5px; font-weight: 600; letter-spacing: -0.015em; }
@@ -201,6 +221,14 @@
       <label class="seg"><input type="radio" name="theme" value="dark"><strong>深色黑曜</strong><small>烟熏深空灰</small></label>
     </div>
 
+    <legend>光标外形风格</legend>
+    <div class="seg-row-4" role="radiogroup" aria-label="光标外形风格">
+      <label class="seg"><input type="radio" name="cursorStyle" value="crystal" checked><strong>无色水晶</strong><small>纯透亮棱缘</small></label>
+      <label class="seg"><input type="radio" name="cursorStyle" value="classic-glass"><strong>经典黑玻</strong><small>深核白边</small></label>
+      <label class="seg"><input type="radio" name="cursorStyle" value="vision"><strong>Vision</strong><small>悬停透镜环</small></label>
+      <label class="seg"><input type="radio" name="cursorStyle" value="sky-glass"><strong>天蓝玻璃</strong><small>浅蓝晶透</small></label>
+    </div>
+
     <legend>游标群规模（Rust/WASM O(N) 空间哈希内核）</legend>
     <div class="seg-row-4" role="radiogroup" aria-label="游标群规模">
       <label class="seg"><input type="radio" name="density" value="standard" checked><strong>标准 48</strong><small>轻量均衡</small></label>
@@ -232,16 +260,37 @@
 
 <div class="panel">
   <fieldset>
-    <legend>双通道独立音频</legend>
+    <legend>双通道独立音频与音源风格</legend>
+    <div class="seg-row" role="radiogroup" aria-label="音频风格包">
+      <label class="seg"><input type="radio" name="soundPack" value="groove" checked><strong>动感律动</strong><small>128 BPM 拨弦</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="upstream"><strong>原版空灵</strong><small>104 BPM E大调</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="lofi"><strong>Lo-Fi 夜晚</strong><small>96 BPM 柔暖琴</small></label>
+    </div>
     <div class="toggles" style="padding-top: 2px; border-top: 0;">
       <label class="chk">
-        <div><span>律动背景配乐（快捷键 M）</span><small>128 BPM 清脆拨弦律动配乐与五声音阶元素落位旋律</small></div>
+        <div><span>背景配乐（快捷键 M）</span><small>多套可切换合成配乐或自定义循环背景音</small></div>
         <span class="switch"><input type="checkbox" id="opt-music" checked><span class="slider"></span></span>
       </label>
       <label class="chk">
-        <div><span>打字与点击交互音效（快捷键 K）</span><small>机械键轴清脆打字声、鼠标点击与节拍强弱重音</small></div>
+        <div><span>打字与点击交互音效（快捷键 K）</span><small>清脆机械键轴声、鼠标点击与自定义短音效</small></div>
         <span class="switch"><input type="checkbox" id="opt-typing" checked><span class="slider"></span></span>
       </label>
+    </div>
+    <div class="vol-row">
+      <label class="vol-box"><span>音乐音量：<b id="lbl-mvol">85%</b></span><input type="range" id="opt-music-vol" min="0" max="100" value="85"></label>
+      <label class="vol-box"><span>打字音量：<b id="lbl-tvol">95%</b></span><input type="range" id="opt-typing-vol" min="0" max="100" value="95"></label>
+    </div>
+    <div class="custom-aud">
+      <div class="aud-line">
+        <input type="url" id="opt-custom-music" placeholder="外置背景音乐 URL（支持 mp3/wav/ogg，留空用内置）" aria-label="外置背景音乐 URL">
+        <label class="file-btn"><button type="button">本地音乐</button><input type="file" id="file-custom-music" accept="audio/*"></label>
+        <button type="button" id="clr-custom-music">清空</button>
+      </div>
+      <div class="aud-line">
+        <input type="url" id="opt-custom-typing" placeholder="外置打字短音效 URL（<=2MB 本地上传或直链）" aria-label="外置打字短音效 URL">
+        <label class="file-btn"><button type="button">本地音效</button><input type="file" id="file-custom-typing" accept="audio/*"></label>
+        <button type="button" id="clr-custom-typing">清空</button>
+      </div>
     </div>
   </fieldset>
 </div>

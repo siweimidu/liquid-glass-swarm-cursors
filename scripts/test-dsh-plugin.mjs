@@ -1,72 +1,115 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
-const PLUGIN_DIR = path.join(ROOT, "deepseek-harness-plugin");
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoDir = path.resolve(__dirname, "..");
+const pluginDir = path.join(repoDir, "deepseek-harness-plugin");
 
-(async () => {
-  // 1. Verify package.json DSH manifest fields
-  const pkg = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, "package.json"), "utf8"));
-  assert.equal(pkg.name, "dsh-liquid-glass-cursors");
-  assert.equal(pkg.dsh?.manifestVersion, 1);
-  assert.equal(pkg.dsh?.bundle?.patch, "./cordis.patch.yml");
-  assert.equal(pkg.dsh?.client?.platform, "web");
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-lg-test-"));
+const sampleHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Demo</title></head><body><h1>Hello Liquid Glass</h1></body></html>`;
+fs.writeFileSync(path.join(tmpDir, "index.html"), sampleHtml, "utf8");
 
-  // 2. Verify cordis.patch.yml syntax/structure
-  const patchYml = fs.readFileSync(path.join(PLUGIN_DIR, "cordis.patch.yml"), "utf8");
-  assert.match(patchYml, /- insert:/);
-  assert.match(patchYml, /id:\s*liquid-glass-cursors/);
-  assert.match(patchYml, /recordShowHud:\s*false/);
+process.env.LG_CURSORS_ROOT = tmpDir;
 
-  // 3. Import main plugin & web client entry
-  const pluginMod = await import("file:///" + path.join(PLUGIN_DIR, "src", "index.js").replace(/\\/g, "/"));
-  const webMod = await import("file:///" + path.join(PLUGIN_DIR, "src", "web-client.js").replace(/\\/g, "/"));
-  assert.equal(pluginMod.name, "liquid-glass-cursors");
-  assert.equal(typeof webMod.mountLiquidGlassButton, "function");
+const mod = await import(pathToFileURL(path.join(pluginDir, "index.js")).href);
+assert.equal(mod.PREFIX, "/__dsh_liquid_glass__");
+assert.deepEqual(mod.inject, ["webServer"]);
 
-  // 4. Run apply() with mock Cordis ctx.tools
-  const registered = new Map();
-  const mockCtx = {
-    tools: {
-      register(tool) {
-        registered.set(tool.name, tool);
-      },
+let registeredHandler = null;
+let observedHandler = null;
+const cleanups = [];
+
+const mainSrv = http.createServer((req, res) => {
+  if (registeredHandler) return registeredHandler(req, res);
+  res.writeHead(404);
+  res.end();
+});
+await new Promise((r) => mainSrv.listen(0, "127.0.0.1", r));
+const mainPort = mainSrv.address().port;
+
+const mockCtx = {
+  webServer: {
+    port: mainPort,
+    register({ kind, path: p, handler }) {
+      assert.equal(kind, "prefix");
+      assert.equal(p, mod.PREFIX);
+      registeredHandler = handler;
+      return () => { registeredHandler = null; };
     },
-  };
-  const applyRes = await pluginMod.apply(mockCtx, { swarmDensity: "ultra", recordShowHud: false });
-  assert.deepEqual(applyRes.toolsRegistered, [
-    "liquid_glass_config",
-    "liquid_glass_record_recipe",
-    "liquid_glass_install_skill",
-  ]);
-  assert.equal(registered.size, 3);
+  },
+  on(ev, fn) {
+    if (ev === "fs/observed") observedHandler = fn;
+    return () => { observedHandler = null; };
+  },
+  effect(fn) {
+    const dispose = fn();
+    if (typeof dispose === "function") cleanups.push(dispose);
+  },
+};
 
-  // 5. Execute all 3 tools
-  const cfgOut = await registered.get("liquid_glass_config").execute({ recordShowHud: false, swarmDensity: "mega" });
-  assert.equal(cfgOut.config.swarmDensity, "mega");
-  assert.equal(cfgOut.config.recordShowHud, false);
-  assert.match(cfgOut.snippet, /window\.__swarmGlassConfig =/);
+mod.apply(mockCtx);
+assert.ok(registeredHandler, "webServer route should register");
+assert.ok(observedHandler, "fs/observed listener should register");
 
-  const recOut = await registered.get("liquid_glass_record_recipe").execute({
-    url: "https://github.com/siweimidu/liquid-glass-swarm-cursors",
-    hideHudInVideo: true,
-    format: "mp4",
-  });
-  assert.equal(recOut.hideHudInVideo, true);
-  assert.equal(recOut.injectConfig.recordShowHud, false);
-  assert.ok(recOut.interactiveSteps.length >= 4);
+// Simulate AI observing write to index.html
+observedHandler({ displayPath: path.join(tmpDir, "index.html") }, { kind: "present" });
 
-  const tmpSkillTarget = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-skill-test-"));
-  const skillOut = await registered.get("liquid_glass_install_skill").execute({ targetDir: tmpSkillTarget });
-  assert.equal(skillOut.installed, true);
-  assert.ok(fs.existsSync(path.join(tmpSkillTarget, "dual-audio-channel-control", "SKILL.md")));
-  fs.rmSync(tmpSkillTarget, { recursive: true, force: true });
+// Poll /__endpoint until alternate loopback server binds
+let previewPort = 0;
+for (let i = 0; i < 30; i++) {
+  const res = await fetch(`http://127.0.0.1:${mainPort}${mod.PREFIX}/__endpoint`);
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  if (json.port > 0) {
+    previewPort = json.port;
+    break;
+  }
+  await new Promise((r) => setTimeout(r, 40));
+}
+assert.ok(previewPort > 0 && previewPort !== mainPort, `expected alternate port > 0, got ${previewPort}`);
 
-  console.log("DSH_PLUGIN_TEST_OK:", JSON.stringify({
-    name: pkg.name,
-    version: pkg.version,
-    tools: applyRes.toolsRegistered,
-  }));
-})();
+// Verify routes via alternate preview port
+const verRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/__version`);
+assert.equal(verRes.status, 200);
+const ver1 = (await verRes.json()).v;
+assert.ok(ver1 && ver1.includes("index.html"), `unexpected version fingerprint: ${ver1}`);
+
+const rtRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/__runtime.js`);
+assert.equal(rtRes.status, 200);
+const rtText = await rtRes.text();
+assert.ok(rtText.length > 100000 && rtText.includes("LiquidGlassGroove"), "runtime.js incomplete");
+
+const mktRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/market/index.json`);
+assert.equal(mktRes.status, 200);
+const mkt = await mktRes.json();
+assert.equal(mkt.format, 1);
+assert.equal(mkt.plugins[0].name, "dsh-liquid-glass-cursors");
+assert.equal(mkt.plugins[0].versions[0].version, "5.0.0");
+
+const redirRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/`, { redirect: "manual" });
+assert.equal(redirRes.status, 302);
+assert.equal(redirRes.headers.get("location"), `${mod.PREFIX}/index.html`);
+
+const pageRes = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/index.html`);
+assert.equal(pageRes.status, 200);
+const html = await pageRes.text();
+assert.ok(html.includes('window.__swarmBootMode=true'), "missing zero-button boot flag");
+assert.ok(html.includes(`window.__LG_DSH_PREFIX__="${mod.PREFIX}"`), "missing DSH prefix flag");
+assert.ok(html.includes(`src="${mod.PREFIX}/__runtime.js"`), "missing runtime script tag");
+assert.ok(html.includes("html.__lg_boot body{opacity:0!important}"), "missing boot anti-flash snippet");
+
+// Modify index.html and confirm version fingerprint changes
+fs.writeFileSync(path.join(tmpDir, "index.html"), sampleHtml.replace("Hello", "Hello v2"), "utf8");
+const ver2Res = await fetch(`http://127.0.0.1:${previewPort}${mod.PREFIX}/__version`);
+const ver2 = (await ver2Res.json()).v;
+assert.notEqual(ver2, ver1, "version fingerprint should change on file edit");
+
+for (const fn of cleanups) fn();
+await new Promise((r) => mainSrv.close(r));
+fs.rmSync(tmpDir, { recursive: true, force: true });
+
+console.log(`PASS test-dsh-plugin (main=${mainPort}, preview=${previewPort}, ver=${ver1} -> ${ver2})`);

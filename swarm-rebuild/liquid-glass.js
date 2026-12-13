@@ -16,10 +16,19 @@
     ultra: Object.freeze({ min: 64, max: 500, flock: 500, intro: 180 }),
   });
 
+  const CURSOR_STYLES = Object.freeze(["crystal", "classic-glass", "vision", "sky-glass"]);
+  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi"]);
+
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
     swarmDensity: "standard", // "standard" (48) | "dense" (120) | "mega" (240) | "ultra" (500)
+    cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass"
+    soundPack: "groove",      // "groove" | "upstream" | "lofi"
+    musicVol: 0.85,           // 背景音乐音量 (0..1)
+    typingVol: 0.95,          // 打字与点击音效音量 (0..1)
+    customMusicUrl: "",       // 自定义背景音乐 DataURL 或 URL
+    customTypingUrl: "",      // 自定义打字音效 DataURL 或 URL
     refraction: true,         // 宽曲率边缘 SDF 透镜折射
     dispersion: true,         // 边缘棱镜 RGB 分光色散
     showRulers: true,         // 自适应极薄液态玻璃标尺
@@ -68,6 +77,12 @@
     const preset = src.preset in PRESETS ? src.preset : DEFAULT_CONFIG.preset;
     const theme = src.theme === "light" || src.theme === "dark" || src.theme === "auto" ? src.theme : DEFAULT_CONFIG.theme;
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
+    const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
+    const soundPack = SOUND_PACKS.includes(src.soundPack) ? src.soundPack : DEFAULT_CONFIG.soundPack;
+    const musicVol = typeof src.musicVol === "number" && !Number.isNaN(src.musicVol) ? Math.max(0, Math.min(1, src.musicVol)) : DEFAULT_CONFIG.musicVol;
+    const typingVol = typeof src.typingVol === "number" && !Number.isNaN(src.typingVol) ? Math.max(0, Math.min(1, src.typingVol)) : DEFAULT_CONFIG.typingVol;
+    const customMusicUrl = typeof src.customMusicUrl === "string" ? src.customMusicUrl.trim() : "";
+    const customTypingUrl = typeof src.customTypingUrl === "string" ? src.customTypingUrl.trim() : "";
     const refraction = typeof src.refraction === "boolean" ? src.refraction : DEFAULT_CONFIG.refraction;
     const dispersion = typeof src.dispersion === "boolean" ? src.dispersion : DEFAULT_CONFIG.dispersion;
     const showRulers =
@@ -80,7 +95,24 @@
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
-    return { preset, theme, swarmDensity, refraction, dispersion, showRulers, ripples, musicOn, typingOn, recordShowHud };
+    return {
+      preset,
+      theme,
+      swarmDensity,
+      cursorStyle,
+      soundPack,
+      musicVol,
+      typingVol,
+      customMusicUrl,
+      customTypingUrl,
+      refraction,
+      dispersion,
+      showRulers,
+      ripples,
+      musicOn,
+      typingOn,
+      recordShowHud,
+    };
   }
 
   function sdRoundedRect(x, y, hx, hy, r) {
@@ -331,7 +363,47 @@
     return typeof Path2D !== "undefined" ? new Path2D(d) : null;
   }
 
-  function makePalette(ctx, dark) {
+  function makePalette(ctx, dark, cursorStyle = "crystal") {
+    if (cursorStyle === "classic-glass") {
+      const fill = ctx.createLinearGradient(2, 1, 26, 27);
+      fill.addColorStop(0, "rgba(28,34,46,0.82)");
+      fill.addColorStop(0.55, "rgba(18,22,30,0.72)");
+      fill.addColorStop(1, "rgba(15,23,42,0.86)");
+      const facet = ctx.createLinearGradient(0, 0, 28, 28);
+      facet.addColorStop(0, "rgba(255,255,255,0.42)");
+      facet.addColorStop(0.65, "rgba(255,255,255,0.08)");
+      facet.addColorStop(1, "rgba(255,255,255,0)");
+      return {
+        fill,
+        facet,
+        rim: "rgba(255,255,255,0.96)",
+        bevel: "rgba(255,255,255,0.68)",
+        stroke: "rgba(255,255,255,0.94)",
+        outerHalo: "rgba(255,255,255,0.92)",
+        innerGlint: "rgba(255,255,255,0.95)",
+      };
+    }
+
+    if (cursorStyle === "sky-glass") {
+      const fill = ctx.createLinearGradient(2, 1, 26, 27);
+      fill.addColorStop(0, "rgba(125,211,252,0.86)");
+      fill.addColorStop(0.55, "rgba(56,189,248,0.74)");
+      fill.addColorStop(1, "rgba(14,165,233,0.84)");
+      const facet = ctx.createLinearGradient(0, 0, 28, 28);
+      facet.addColorStop(0, "rgba(255,255,255,0.88)");
+      facet.addColorStop(0.6, "rgba(255,255,255,0.22)");
+      facet.addColorStop(1, "rgba(255,255,255,0.04)");
+      return {
+        fill,
+        facet,
+        rim: "rgba(255,255,255,0.98)",
+        bevel: "rgba(255,255,255,0.90)",
+        stroke: "rgba(255,255,255,0.96)",
+        outerHalo: "rgba(14,165,233,0.45)",
+        innerGlint: "rgba(255,255,255,0.98)",
+      };
+    }
+
     const fill = ctx.createLinearGradient(2, 1, 26, 27);
     if (dark) {
       fill.addColorStop(0, "rgba(255,255,255,0.68)");
@@ -381,7 +453,7 @@
     };
   }
 
-  function renderCursorSprite(shape, theme, pressed, dpr) {
+  function renderCursorSprite(shape, theme, pressed, dpr, cursorStyle = "crystal") {
     const c = document.createElement("canvas");
     c.width = Math.round(SPRITE_LOGICAL * dpr);
     c.height = Math.round(SPRITE_LOGICAL * dpr);
@@ -390,11 +462,41 @@
     ctx.translate(SPRITE_PAD, SPRITE_PAD);
 
     const dark = theme === "dark";
-    const pal = makePalette(ctx, dark);
+    const pal = makePalette(ctx, dark, cursorStyle);
     if (pressed) ctx.filter = "brightness(1.08)";
 
+    // VisionOS 透明玻璃光环焦点造型（arrow/dup 呈现悬浮光环焦点）
+    if (cursorStyle === "vision" && (shape === "arrow" || shape === "dup")) {
+      const r = pressed ? 6.2 : 7.8;
+      const cx = 12;
+      const cy = 12;
+      ctx.save();
+      ctx.shadowColor = dark ? "rgba(0,0,0,0.52)" : "rgba(15,23,42,0.20)";
+      ctx.shadowBlur = 5.5;
+      ctx.shadowOffsetY = 2;
+      const rg = ctx.createRadialGradient(cx - 2, cy - 2, 0.5, cx, cy, r);
+      rg.addColorStop(0, pressed ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.48)");
+      rg.addColorStop(0.55, "rgba(255,255,255,0.16)");
+      rg.addColorStop(1, "rgba(255,255,255,0.34)");
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = rg;
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = dark ? "rgba(255,255,255,0.92)" : "rgba(71,85,105,0.72)";
+      ctx.lineWidth = 1.45;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - 1.8, cy - 1.8, r * 0.28, 0, Math.PI * 2);
+      ctx.fillStyle = pressed ? "rgba(255,255,255,0.98)" : "rgba(255,255,255,0.72)";
+      ctx.fill();
+      return c;
+    }
+
     ctx.save();
-    ctx.shadowColor = dark ? "rgba(0,0,0,0.52)" : "rgba(15,23,42,0.22)";
+    ctx.shadowColor = cursorStyle === "sky-glass" ? "rgba(2,132,199,0.32)" : dark ? "rgba(0,0,0,0.52)" : "rgba(15,23,42,0.22)";
     ctx.shadowBlur = dark ? 5.5 : 4.2;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = dark ? 2.4 : 1.8;
@@ -574,7 +676,8 @@
     return c;
   }
 
-  function createCursorAtlas(dpr = 1) {
+  function createCursorAtlas(dpr = 1, cursorStyle = "crystal") {
+    const styleKey = CURSOR_STYLES.includes(cursorStyle) ? cursorStyle : "crystal";
     const scale = Math.max(1, Math.min(2, dpr || 1));
     const byTheme = {
       light: [new Array(SHAPES.length), new Array(SHAPES.length)],
@@ -584,7 +687,7 @@
     for (const theme of ["light", "dark"]) {
       for (const pressed of [0, 1]) {
         for (let i = 0; i < SHAPES.length; i++) {
-          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale);
+          const sprite = renderCursorSprite(SHAPES[i], theme, pressed === 1, scale, styleKey);
           byTheme[theme][pressed][i] = sprite;
           byName.set(`${SHAPES[i]}:${theme}:${pressed}`, sprite);
         }
@@ -592,6 +695,7 @@
     }
     return {
       dpr: scale,
+      cursorStyle: styleKey,
       pad: SPRITE_PAD,
       size: SPRITE_LOGICAL,
       get(shape, theme, pressed) {
@@ -607,6 +711,8 @@
   window.__swarmLiquidGlass = Object.freeze({
     DEFAULT_CONFIG,
     DENSITY_PROFILES,
+    CURSOR_STYLES,
+    SOUND_PACKS,
     PRESETS,
     SHAPES,
     sanitizeConfig,

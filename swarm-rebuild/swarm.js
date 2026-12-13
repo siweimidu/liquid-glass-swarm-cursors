@@ -32,11 +32,20 @@
   const DEFAULT_DENSITY = { min: 10, max: 48, flock: 48, intro: 20 };
   function getDensity(cfg) {
     const k = cfg && cfg.swarmDensity;
-    if (LG && LG.DENSITY_PROFILES && k in LG.DENSITY_PROFILES) return LG.DENSITY_PROFILES[k];
-    if (k === "dense") return { min: 20, max: 120, flock: 120, intro: 48 };
-    if (k === "mega") return { min: 36, max: 240, flock: 240, intro: 90 };
-    if (k === "ultra") return { min: 64, max: 500, flock: 500, intro: 180 };
-    return DEFAULT_DENSITY;
+    let d = DEFAULT_DENSITY;
+    if (LG && LG.DENSITY_PROFILES && k in LG.DENSITY_PROFILES) d = LG.DENSITY_PROFILES[k];
+    else if (k === "dense") d = { min: 20, max: 120, flock: 120, intro: 48 };
+    else if (k === "mega") d = { min: 36, max: 240, flock: 240, intro: 90 };
+    else if (k === "ultra") d = { min: 64, max: 500, flock: 500, intro: 180 };
+    if (typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth < 600) {
+      return {
+        min: Math.min(d.min, 8),
+        max: Math.min(d.max, 28),
+        flock: Math.min(d.flock, 26),
+        intro: Math.min(d.intro, 14),
+      };
+    }
+    return d;
   }
   const MAX_ITEMS = 4000;
   const MAX_WORLD_H = 40000;
@@ -1707,6 +1716,28 @@
 .hud-unhide::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .hud-unhide:hover{background:var(--lg-hud-btn-hover)}
 .hud-unhide.visible{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.hud button.more-btn{padding:7px 11px;font-weight:700;letter-spacing:.06em}
+.hud-menu{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(410px,calc(100vw - 24px));max-height:min(420px,62vh);overflow-y:auto;padding:12px 14px;border-radius:20px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);color:var(--lg-hud-fg);box-shadow:var(--lg-hud-shadow);font:500 12px/1.2 var(--lg-font);pointer-events:auto;z-index:6;display:flex;flex-direction:column;gap:9px;box-sizing:border-box}
+.hud-menu[hidden]{display:none}
+.hud-menu::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.hm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.hm-lbl{font-size:11.5px;font-weight:600;color:var(--lg-hud-muted);white-space:nowrap}
+.hm-pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.hm-pills button{all:unset;cursor:pointer;padding:6px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 11.5px/1 var(--lg-font);transition:background .16s ease,color .16s ease,transform .12s ease;display:inline-flex;align-items:center;gap:5px}
+.hm-pills button:hover{background:var(--lg-hud-btn-hover)}
+.hm-pills button:active{transform:scale(.96)}
+.hm-pills button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
+.hm-pills button.off{color:var(--lg-hud-muted);opacity:.6}
+.hm-sliders{gap:12px}
+.hm-slider-lbl{display:flex;align-items:center;gap:7px;flex:1 1 140px;font-size:11.5px;color:var(--lg-hud-muted)}
+.hm-slider-lbl input[type=range]{flex:1;accent-color:var(--lg-accent);height:4px;cursor:pointer}
+@media (max-width:720px){
+  .hud{bottom:max(12px,env(safe-area-inset-bottom,12px));gap:5px;padding:6px 8px 6px 11px;font-size:11.5px;max-width:calc(100vw - 16px)}
+  .hud .bar,.hud .dots{display:none}
+  .hud button{padding:7px 9px;font-size:11.5px}
+  .hud .x{padding:7px 8px}
+  .hud-menu{bottom:calc(62px + env(safe-area-inset-bottom,12px));width:min(360px,calc(100vw - 16px));padding:10px 12px}
+}
 `;
 
   // -------------------------------------------------------------------- env
@@ -1844,19 +1875,61 @@
       setMarkup(hudRoot, `<style>${STYLE}</style>
 <svg class="lg-defs" aria-hidden="true"></svg>
 <div class="stage hud-stage">
+<div class="hud-menu notranslate" translate="no" hidden>
+  <div class="hm-row">
+    <span class="hm-lbl">重塑倍速</span>
+    <div class="hm-pills">
+      <button data-a="speed-set" data-v="0" class="on">1×</button>
+      <button data-a="speed-set" data-v="1">2×</button>
+      <button data-a="speed-set" data-v="2">3×</button>
+    </div>
+  </div>
+  <div class="hm-row">
+    <span class="hm-lbl">音频风格</span>
+    <div class="hm-pills">
+      <button data-a="pack" data-v="groove">动感律动</button>
+      <button data-a="pack" data-v="upstream">原版空灵</button>
+      <button data-a="pack" data-v="lofi">Lo-Fi 夜晚</button>
+    </div>
+  </div>
+  <div class="hm-row">
+    <span class="hm-lbl">声音开关</span>
+    <div class="hm-pills">
+      <button data-a="music" class="snd"></button>
+      <button data-a="typing" class="snd"></button>
+    </div>
+  </div>
+  <div class="hm-row hm-sliders">
+    <label class="hm-slider-lbl">音乐 <input type="range" min="0" max="100" step="1" data-a="mvol" value="85" /></label>
+    <label class="hm-slider-lbl">打字 <input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
+  </div>
+  <div class="hm-row">
+    <span class="hm-lbl">光标外形</span>
+    <div class="hm-pills">
+      <button data-a="cstyle" data-v="crystal">无色水晶</button>
+      <button data-a="cstyle" data-v="classic-glass">经典黑玻</button>
+      <button data-a="cstyle" data-v="vision">Vision</button>
+      <button data-a="cstyle" data-v="sky-glass">天蓝玻璃</button>
+    </div>
+  </div>
+  <div class="hm-row">
+    <span class="hm-lbl">画面与控制</span>
+    <div class="hm-pills">
+      <button data-a="rec-hud" class="rec-opt">成片无栏</button>
+      <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
+    </div>
+  </div>
+</div>
 <div class="hud notranslate" translate="no">
   <div class="dots"></div>
   <div class="txt"><span class="status">正在扫描页面…</span></div>
   <div class="bar"><i></i></div>
   <button data-a="tour" title="重塑时自动向下滚动页面">滚动</button>
-  <button data-a="speed" title="调整重塑速度">1×</button>
-  <button data-a="music" class="snd" title="开关背景音乐 (M)"></button>
-  <button data-a="typing" class="snd" title="开关打字与点击音效 (K)"></button>
   <button data-a="rec" class="rec-btn" title="开始/停止录制高清视频 (R)"><i class="rdot"></i><span>录制</span></button>
-  <button data-a="rec-hud" class="rec-opt" title="切换录制视频中是否保留底部控制栏">成片无栏</button>
-  <button data-a="hide" title="隐藏控制栏 (H)">隐藏</button>
-  <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
+  <button data-a="freeplay" class="pri" hidden title="自由互动：跟随、点击爆发、拖拽框选、右键/双击切换漩涡">自由玩耍</button>
   <button data-a="replay" hidden title="重新开始液态玻璃重塑">重播</button>
+  <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
+  <button data-a="more" class="more-btn" title="展开音效、光标外形、倍速与录制设置">⋯</button>
   <button data-a="close" class="x" title="退出 (Esc)">✕</button>
 </div>
 <button class="hud-unhide notranslate" translate="no" title="显示控制栏 (H)">显示控制栏</button>
@@ -1887,12 +1960,13 @@
       this.hudLgDefs = $h(".lg-defs");
       this.hudStage = $h(".hud-stage");
       this.hud = $h(".hud");
+      this.hudMenu = $h(".hud-menu");
       this.unhideBtn = $h(".hud-unhide");
       this.status = $h(".status");
       this.barFill = $h(".bar i");
       this.dots = $h(".dots");
       this._dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-      this.cursorAtlas = LG && typeof LG.createCursorAtlas === "function" ? LG.createCursorAtlas(this._dpr) : null;
+      this.cursorAtlas = LG && typeof LG.createCursorAtlas === "function" ? LG.createCursorAtlas(this._dpr, "crystal") : null;
       this._selPool = [];
       this._badgePool = [];
       this._ripples = [];
@@ -1913,12 +1987,13 @@
         this.bg.style.backgroundRepeat = pb.repeat;
       }
       this.makeIntroLogo();
-      document.documentElement.append(host, hudHost);
+      if (window.__swarmBootMode) document.documentElement.append(host);
+      else document.documentElement.append(host, hudHost);
       this.measure();
     }
 
     applyGlassConfig(rawCfg) {
-      const cfg = LG ? LG.sanitizeConfig(rawCfg) : { preset: "clear", theme: "auto", refraction: true, dispersion: true, showRulers: true, recordShowHud: false };
+      const cfg = LG ? LG.sanitizeConfig(rawCfg) : { preset: "clear", theme: "auto", cursorStyle: "crystal", soundPack: "groove", musicVol: 0.85, typingVol: 0.95, refraction: true, dispersion: true, showRulers: true, recordShowHud: false };
       this.glassConfig = cfg;
       this.theme = cfg.theme === "auto" ? (this._pageDark ? "dark" : "light") : cfg.theme;
       this.stage.setAttribute("data-lg-theme", this.theme);
@@ -1933,6 +2008,10 @@
         const markup = LG.createDefsMarkup(cfg);
         if (this.lgDefs) setMarkup(this.lgDefs, markup);
         if (this.hudLgDefs) setMarkup(this.hudLgDefs, markup);
+        const cs = cfg.cursorStyle || "crystal";
+        if (typeof LG.createCursorAtlas === "function" && (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs)) {
+          this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs);
+        }
       }
       this._rulerDirtyKey = "";
       this._lastRt = -1;
@@ -2009,8 +2088,9 @@
           this.fxCanvas.height = ph;
         }
       }
-      if (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr) {
-        if (LG && typeof LG.createCursorAtlas === "function") this.cursorAtlas = LG.createCursorAtlas(this._dpr);
+      const cs = (this.glassConfig && this.glassConfig.cursorStyle) || "crystal";
+      if (!this.cursorAtlas || this.cursorAtlas.dpr !== this._dpr || this.cursorAtlas.cursorStyle !== cs) {
+        if (LG && typeof LG.createCursorAtlas === "function") this.cursorAtlas = LG.createCursorAtlas(this._dpr, cs);
       }
       this._rulerDirtyKey = "";
       this.g = this.env.geom();
@@ -2352,6 +2432,18 @@
       }
 
       // 3. 游标覆盖层（选区、下划线、标尺延伸线、尺寸标签）
+      if (E.userDragBox && E.userDragBox.w > 2 && E.userDragBox.h > 2) {
+        const b = E.userDragBox;
+        const bx0 = f1(b.x);
+        const by0 = f1(b.y);
+        const bw = f1(b.w);
+        const bh = f1(b.h);
+        boxes.push({ x: bx0, y: by0, w: bw, h: bh, handles: true, accent: !!b.accent, area: bw * bh });
+        const bx = f1(clamp(bx0 + bw / 2, 42, Math.max(42, W - 42)));
+        let by = by0 + bh + 10;
+        if (by > H - 92) by = Math.max(12, by0 - 26);
+        badgeItems.push({ bx, by: f1(clamp(by, 12, H - 92)), acc: !!b.accent, text: `${Math.round(bw)} × ${Math.round(bh)}` });
+      }
       for (const c of E.cursors) {
         if (!c.ov) continue;
         const st = c.sticky;
@@ -2824,6 +2916,10 @@
       this.retired = 0;
       this.doneCount = 0;
       this.waitCount = 0;
+      this.vortexMode = false;
+      this.userDragBox = null;
+      this.burstTimer = 0;
+      this._burstPt = null;
       this.density = getDensity(view.glassConfig);
       const vp = this.vp;
       for (let n = 0; n < this.density.intro; n++) {
@@ -3027,6 +3123,23 @@
         }
       }
 
+      if (window.__swarmBootMode && !this.flocking && this.started && this.waitCount > 0 && this.backlog() === 0 && this.cursors.every((c) => !c.task)) {
+        for (const t of this.tasks) {
+          if (t.state === "wait") {
+            t.state = "done";
+            t.doneAt = this.time;
+            this.waitCount--;
+            this.doneCount++;
+            if (t.item) {
+              t.item.done = true;
+              t.item.mode = "own";
+              if (t.item.total) t.item.shown = t.item.total;
+              bump(t.item);
+            }
+          }
+        }
+      }
+
       if (!this.flocking && this.started && this.waitCount === 0) {
         for (const c of this.cursors)
           if (!c.task && !c.follow) {
@@ -3153,6 +3266,7 @@
 
     // Boids 群体动力学：优先调用 Rust/WASM 线性内存步进（120+ 游标零 GC 分配）
     follow(dt, list, target, scale = 1) {
+      if (this.burstTimer > 0) this.burstTimer = Math.max(0, this.burstTimer - dt);
       const m = this.mouse ? this.fromViewport(this.mouse.x, this.mouse.y) : null;
       const o = target || this.flockTarget();
       const time = this.time;
@@ -3162,8 +3276,38 @@
         this.tv.y += ((m.y - this.lastT.y) / dt - this.tv.y) * k;
       }
       this.lastT = m;
+      const applyInteractiveFx = () => {
+        if (this.burstTimer > 0) {
+          const bp = this._burstPt || m || o;
+          const k = dt * (this.burstTimer / 0.25);
+          for (const c of list) {
+            const dx = c.x - bp.x;
+            const dy = c.y - bp.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d < 460) {
+              const str = (1 - d / 460) * 2600 * k;
+              c.vx += (dx / d) * str;
+              c.vy += (dy / d) * str;
+            }
+          }
+        }
+        if (this.vortexMode) {
+          const vp = m || o;
+          for (const c of list) {
+            const dx = c.x - vp.x;
+            const dy = c.y - vp.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const nx = dx / d;
+            const ny = dy / d;
+            c.vx += (-ny * 760 - nx * clamp(d - 68, -220, 420) * 1.8) * dt;
+            c.vy += (nx * 760 - ny * clamp(d - 68, -220, 420) * 1.8) * dt;
+          }
+        }
+      };
       if (WASM && typeof WASM.stepBoids === "function") {
-        return WASM.stepBoids(list, dt, o.x, o.y, time, scale, m, this.tv);
+        WASM.stepBoids(list, dt, o.x, o.y, time, scale, m, this.tv);
+        applyInteractiveFx();
+        return;
       }
       const R = 135 * scale * (1 + 0.18 * Math.sin(time * 0.55));
       const swirl = Math.tanh(Math.cos(time * 0.11) * 3);
@@ -3777,8 +3921,14 @@
 
   class Sound {
     constructor(opts = {}) {
-      this.musicOn = typeof opts.musicOn === "boolean" ? opts.musicOn : musicPref;
-      this.typingOn = typeof opts.typingOn === "boolean" ? opts.typingOn : typingPref;
+      const bootMuted = !!window.__swarmBootMode && !(window.__swarmBootConfig && window.__swarmBootConfig.soundOn);
+      this.musicOn = bootMuted ? false : (typeof opts.musicOn === "boolean" ? opts.musicOn : musicPref);
+      this.typingOn = bootMuted ? false : (typeof opts.typingOn === "boolean" ? opts.typingOn : typingPref);
+      this.soundPack = typeof opts.soundPack === "string" ? opts.soundPack : ((window.__swarmGlassConfig && window.__swarmGlassConfig.soundPack) || "groove");
+      this.musicVol = typeof opts.musicVol === "number" ? opts.musicVol : ((window.__swarmGlassConfig && typeof window.__swarmGlassConfig.musicVol === "number") ? window.__swarmGlassConfig.musicVol : 0.85);
+      this.typingVol = typeof opts.typingVol === "number" ? opts.typingVol : ((window.__swarmGlassConfig && typeof window.__swarmGlassConfig.typingVol === "number") ? window.__swarmGlassConfig.typingVol : 0.95);
+      this.customMusicUrl = typeof opts.customMusicUrl === "string" ? opts.customMusicUrl : ((window.__swarmGlassConfig && window.__swarmGlassConfig.customMusicUrl) || "");
+      this.customTypingUrl = typeof opts.customTypingUrl === "string" ? opts.customTypingUrl : ((window.__swarmGlassConfig && window.__swarmGlassConfig.customTypingUrl) || "");
       this.engine = null;
       this._recEngine = null;
       this._recMode = false;
@@ -3806,7 +3956,16 @@
             this._port = null;
             this._offscreenActive = false;
           });
-          port.postMessage({ cmd: "init", musicOn: this.musicOn, typingOn: this.typingOn });
+          port.postMessage({
+            cmd: "init",
+            musicOn: this.musicOn,
+            typingOn: this.typingOn,
+            soundPack: this.soundPack,
+            musicVol: this.musicVol,
+            typingVol: this.typingVol,
+            customMusicUrl: this.customMusicUrl,
+            customTypingUrl: this.customTypingUrl,
+          });
           return true;
         } catch (_) {
           this._port = null;
@@ -3818,7 +3977,15 @@
         return true;
       }
       if (typeof globalThis.LiquidGlassGroove !== "function") return false;
-      this.engine = new LiquidGlassGroove({ musicOn: this.musicOn, typingOn: this.typingOn });
+      this.engine = new LiquidGlassGroove({
+        musicOn: this.musicOn,
+        typingOn: this.typingOn,
+        soundPack: this.soundPack,
+        musicVol: this.musicVol,
+        typingVol: this.typingVol,
+        customMusicUrl: this.customMusicUrl,
+        customTypingUrl: this.customTypingUrl,
+      });
       return this.engine.init();
     }
 
@@ -3829,7 +3996,15 @@
         return this.engine.getMediaStream();
       }
       if (typeof globalThis.LiquidGlassGroove !== "function") return null;
-      const eng = new LiquidGlassGroove({ musicOn: this.musicOn, typingOn: this.typingOn });
+      const eng = new LiquidGlassGroove({
+        musicOn: this.musicOn,
+        typingOn: this.typingOn,
+        soundPack: this.soundPack,
+        musicVol: this.musicVol,
+        typingVol: this.typingVol,
+        customMusicUrl: this.customMusicUrl,
+        customTypingUrl: this.customTypingUrl,
+      });
       if (!eng.init()) return null;
       this._recEngine = eng;
       this._recMode = true;
@@ -3887,6 +4062,39 @@
       }
       if (this._send({ cmd: "setTyping", on: this.typingOn })) return;
       if (this.engine) this.engine.setTyping(this.typingOn);
+    }
+
+    setSoundPack(pack) {
+      this.soundPack = pack || "groove";
+      if (this._recMode && this._recEngine && typeof this._recEngine.setSoundPack === "function") {
+        this._recEngine.setSoundPack(this.soundPack);
+        return;
+      }
+      if (this._send({ cmd: "setSoundPack", pack: this.soundPack })) return;
+      if (this.engine && typeof this.engine.setSoundPack === "function") this.engine.setSoundPack(this.soundPack);
+    }
+
+    setVolumes(musicVol, typingVol) {
+      if (typeof musicVol === "number") this.musicVol = musicVol;
+      if (typeof typingVol === "number") this.typingVol = typingVol;
+      if (this._recMode && this._recEngine && typeof this._recEngine.setVolumes === "function") {
+        this._recEngine.setVolumes(this.musicVol, this.typingVol);
+        return;
+      }
+      if (this._send({ cmd: "setVolumes", musicVol: this.musicVol, typingVol: this.typingVol })) return;
+      if (this.engine && typeof this.engine.setVolumes === "function") this.engine.setVolumes(this.musicVol, this.typingVol);
+    }
+
+    setCustomAudio(urls = {}) {
+      if (typeof urls.customMusicUrl === "string") this.customMusicUrl = urls.customMusicUrl;
+      if (typeof urls.customTypingUrl === "string") this.customTypingUrl = urls.customTypingUrl;
+      const msg = { cmd: "setCustomAudio", customMusicUrl: this.customMusicUrl, customTypingUrl: this.customTypingUrl };
+      if (this._recMode && this._recEngine && typeof this._recEngine.setCustomAudio === "function") {
+        this._recEngine.setCustomAudio(msg);
+        return;
+      }
+      if (this._send(msg)) return;
+      if (this.engine && typeof this.engine.setCustomAudio === "function") this.engine.setCustomAudio(msg);
     }
 
     setOn(on) {
@@ -4073,7 +4281,80 @@
       this.hudHidden = false;
       this.recording = false;
       this.recState = null;
+      this.freePlay = false;
+      this.menuOpen = false;
       this.recordShowHud = !!(window.__swarmGlassConfig && window.__swarmGlassConfig.recordShowHud);
+    }
+
+    toggleMenu(force) {
+      this.menuOpen = typeof force === "boolean" ? force : !this.menuOpen;
+      if (this.view && this.view.hudMenu) {
+        this.view.hudMenu.hidden = !this.menuOpen;
+        const mb = this.view.hud.querySelector('[data-a="more"]');
+        if (mb) mb.classList.toggle("on", this.menuOpen);
+      }
+    }
+
+    renderMenuUI() {
+      const hr = this.view && (this.view.hudRoot || this.view.root);
+      if (!hr) return;
+      const cfg = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
+      hr.querySelectorAll('[data-a="speed-set"]').forEach((b) => {
+        b.classList.toggle("on", Number(b.dataset.v) === this.speedIx);
+      });
+      const pack = (this.sfx && this.sfx.soundPack) || cfg.soundPack || "groove";
+      hr.querySelectorAll('[data-a="pack"]').forEach((b) => {
+        b.classList.toggle("on", b.dataset.v === pack);
+      });
+      const cs = cfg.cursorStyle || "crystal";
+      hr.querySelectorAll('[data-a="cstyle"]').forEach((b) => {
+        b.classList.toggle("on", b.dataset.v === cs);
+      });
+      const mv = hr.querySelector('[data-a="mvol"]');
+      if (mv) mv.value = String(Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100));
+      const tv = hr.querySelector('[data-a="tvol"]');
+      if (tv) tv.value = String(Math.round(((this.sfx ? this.sfx.typingVol : 0.95) || 0) * 100));
+      const fp = hr.querySelector('[data-a="freeplay"]');
+      if (fp) {
+        fp.classList.toggle("on", this.freePlay);
+        fp.textContent = this.freePlay ? "退出玩耍" : "自由玩耍";
+      }
+    }
+
+    setFreePlay(on) {
+      this.freePlay = !!on;
+      const E = this.engine;
+      if (!E) return;
+      if (this.freePlay) {
+        E.releasing = false;
+        E.flocking = true;
+        E.userDragBox = null;
+        for (const c of E.cursors) {
+          c.gen = null;
+          c.follow = true;
+          c.leaving = false;
+        }
+        const need = Math.max(8, Math.min(20, (E.density && E.density.intro) || 14));
+        const vp = E.vp;
+        while (E.cursors.length < need) {
+          const p = E.fromViewport(vp.ox + rand(0.15, 0.85) * vp.vw, vp.oy + rand(0.15, 0.85) * vp.vh);
+          const c = E.makeCursor(p.x, p.y, true);
+          c.follow = true;
+          E.cursors.push(c);
+        }
+        this._setStatus(
+          innerWidth < 600
+            ? [{ b: "自由模式" }, " 轻触爆发 · 拖拽框选 · 双击漩涡"]
+            : [{ b: "自由模式" }, " 点击爆发 · 拖拽框选 · 右键/双击切换漩涡"]
+        );
+      } else {
+        E.userDragBox = null;
+        E.vortexMode = false;
+        const workers = E.cursors.filter((c) => c.worked).length + E.retired;
+        const secs = E.endTime && E.startTime ? (E.endTime - E.startTime).toFixed(1) : "0.0";
+        this._setStatus([{ b: workers }, " 游标 · ", { b: `${secs}秒` }, " 重塑完成"]);
+      }
+      this.renderMenuUI();
     }
 
     setHudHidden(hidden) {
@@ -4149,10 +4430,11 @@
       await nextFrame();
       this.renderSoundBtn();
       this.renderRecBtn();
+      this.renderMenuUI();
       this.sfx.intro();
       this.view.bg.classList.add("on");
       this.view.intro.classList.add("on");
-      this.view.hud.classList.add("on");
+      if (!window.__swarmBootMode) this.view.hud.classList.add("on");
       const mark = (k) => (this.timing[k] = Math.round(performance.now() - this.t0));
       await sleep(520);
       await unhidePage();
@@ -4184,13 +4466,14 @@
       this.engine.setModel(model);
       this.model = model;
       mark("mount");
-      const wait = 1500 - (performance.now() - this.t0);
+      const wait = (window.__swarmBootMode ? 850 : 1500) - (performance.now() - this.t0);
       if (wait > 0) await sleep(wait);
       if (this.dead) return;
       this.engine.start();
     }
 
     async scan() {
+      if (window.__swarmBootMode) return;
       const env = this.env;
       const g = env.geom();
       const H = env.scrollHeight();
@@ -4235,13 +4518,117 @@
       on(window, "pointermove", (e) => {
         this.engine.mouse = { x: e.clientX, y: e.clientY };
         if (this.hudHidden && this.view.unhideBtn) {
-          // The strip overlaps where the toolbar was, so wait until the pointer has left it once:
-          // otherwise clicking Hide puts "Show controls" right back under the cursor.
           const nearBottom = e.clientY >= window.innerHeight - 44;
           if (!nearBottom) this.pillArmed = true;
           this.view.unhideBtn.classList.toggle("visible", nearBottom && this.pillArmed);
         }
       }, { passive: true });
+      // 触屏与移动端：单指移动跟随、拖出选框与轻触爆发
+      let touchDrag = null;
+      on(this.view.host, "touchstart", (e) => {
+        this.unlockSound();
+        if (!e.touches || !e.touches.length) return;
+        const t = e.touches[0];
+        this.engine.mouse = { x: t.clientX, y: t.clientY };
+        if (!this.freePlay) return;
+        touchDrag = { x0: t.clientX, y0: t.clientY, moved: false, lastTick: 0 };
+        this.view.pulse(t.clientX, t.clientY);
+        this.engine._burstPt = this.engine.fromViewport(t.clientX, t.clientY);
+        this.engine.burstTimer = 0.22;
+        if (this.sfx) this.sfx.press(t.clientX, innerWidth);
+      }, { passive: true });
+      on(this.view.host, "touchmove", (e) => {
+        if (!e.touches || !e.touches.length) return;
+        const t = e.touches[0];
+        this.engine.mouse = { x: t.clientX, y: t.clientY };
+        if (!this.freePlay || !touchDrag) return;
+        const dx = Math.abs(t.clientX - touchDrag.x0);
+        const dy = Math.abs(t.clientY - touchDrag.y0);
+        if (dx > 8 || dy > 8) touchDrag.moved = true;
+        if (touchDrag.moved) {
+          this.engine.userDragBox = {
+            x: Math.min(touchDrag.x0, t.clientX),
+            y: Math.min(touchDrag.y0, t.clientY),
+            w: dx,
+            h: dy,
+            accent: this.engine.vortexMode,
+          };
+          const now = performance.now();
+          if (this.sfx && now - touchDrag.lastTick > 90) {
+            touchDrag.lastTick = now;
+            this.sfx.grow(0, t.clientX, innerWidth);
+          }
+          if (e.cancelable) e.preventDefault();
+        }
+      }, { passive: false });
+      on(this.view.host, "touchend", () => {
+        if (touchDrag && touchDrag.moved && this.engine.userDragBox && this.engine.userDragBox.w > 18) {
+          if (this.sfx) this.sfx.snap(this.engine.userDragBox.x, innerWidth);
+        }
+        touchDrag = null;
+        this.engine.userDragBox = null;
+      }, { passive: true });
+
+      // 桌面端自由交互模式：左键点击爆发/拖拽框选，右键或双击切换漩涡
+      let ptrDrag = null;
+      on(this.view.host, "pointerdown", (e) => {
+        if (!this.freePlay || e.pointerType === "touch") return;
+        if (e.button === 0) {
+          ptrDrag = { x0: e.clientX, y0: e.clientY, moved: false, lastTick: 0 };
+          this.view.pulse(e.clientX, e.clientY);
+          this.engine._burstPt = this.engine.fromViewport(e.clientX, e.clientY);
+          this.engine.burstTimer = 0.22;
+          if (this.sfx) this.sfx.press(e.clientX, innerWidth);
+        }
+      });
+      on(this.view.host, "pointermove", (e) => {
+        if (!this.freePlay || !ptrDrag || e.pointerType === "touch") return;
+        const dx = Math.abs(e.clientX - ptrDrag.x0);
+        const dy = Math.abs(e.clientY - ptrDrag.y0);
+        if (dx > 6 || dy > 6) ptrDrag.moved = true;
+        if (ptrDrag.moved) {
+          this.engine.userDragBox = {
+            x: Math.min(ptrDrag.x0, e.clientX),
+            y: Math.min(ptrDrag.y0, e.clientY),
+            w: dx,
+            h: dy,
+            accent: this.engine.vortexMode,
+          };
+          const now = performance.now();
+          if (this.sfx && now - ptrDrag.lastTick > 90) {
+            ptrDrag.lastTick = now;
+            this.sfx.grow(0, e.clientX, innerWidth);
+          }
+        }
+      });
+      const finishPtrDrag = () => {
+        if (ptrDrag && ptrDrag.moved && this.engine.userDragBox && this.engine.userDragBox.w > 16) {
+          if (this.sfx) this.sfx.snap(this.engine.userDragBox.x, innerWidth);
+        }
+        ptrDrag = null;
+        this.engine.userDragBox = null;
+      };
+      on(window, "pointerup", finishPtrDrag);
+      on(window, "pointercancel", finishPtrDrag);
+      const toggleVortex = (cx, cy) => {
+        this.engine.vortexMode = !this.engine.vortexMode;
+        this.view.pulse(cx, cy);
+        if (this.sfx) this.sfx.snap(cx, innerWidth);
+        this._setStatus(
+          this.engine.vortexMode
+            ? [{ b: "漩涡模式" }, " 游标高速旋聚（再次右键/双击退出）"]
+            : [{ b: "自由模式" }, " 点击爆发 · 拖拽框选 · 右键/双击切换漩涡"]
+        );
+      };
+      on(this.view.host, "contextmenu", (e) => {
+        if (!this.freePlay) return;
+        e.preventDefault();
+        toggleVortex(e.clientX, e.clientY);
+      });
+      on(this.view.host, "dblclick", (e) => {
+        if (!this.freePlay) return;
+        toggleVortex(e.clientX, e.clientY);
+      });
       on(document.documentElement, "pointerleave", () => {
         this.engine.mouse = null;
         if (this.view.unhideBtn) this.view.unhideBtn.classList.remove("visible");
@@ -4296,8 +4683,19 @@
           if (this.sfx) {
             if (typeof next.musicOn === "boolean" && next.musicOn !== this.sfx.musicOn) this.sfx.setMusic(next.musicOn);
             if (typeof next.typingOn === "boolean" && next.typingOn !== this.sfx.typingOn) this.sfx.setTyping(next.typingOn);
+            if (typeof next.soundPack === "string" && next.soundPack !== this.sfx.soundPack) this.sfx.setSoundPack(next.soundPack);
+            if (typeof next.musicVol === "number" || typeof next.typingVol === "number") {
+              this.sfx.setVolumes(
+                typeof next.musicVol === "number" ? next.musicVol : this.sfx.musicVol,
+                typeof next.typingVol === "number" ? next.typingVol : this.sfx.typingVol
+              );
+            }
+            if (typeof next.customMusicUrl === "string" || typeof next.customTypingUrl === "string") {
+              this.sfx.setCustomAudio({ customMusicUrl: next.customMusicUrl, customTypingUrl: next.customTypingUrl });
+            }
             this.renderSoundBtn();
           }
+          this.renderMenuUI();
         };
         chrome.storage.onChanged.addListener(onCfgChange);
         (this.unbinds || (this.unbinds = [])).push(() => chrome.storage.onChanged.removeListener(onCfgChange));
@@ -4311,19 +4709,36 @@
       if (this.view.unhideBtn) {
         on(this.view.unhideBtn, "click", () => this.setHudHidden(false));
       }
-      on(this.view.hud, "click", (e) => {
+      on(this.view.hudStage, "input", (e) => {
+        const inp = e.target;
+        if (!inp || !inp.dataset) return;
+        const a = inp.dataset.a;
+        if (a === "mvol" || a === "tvol") {
+          const val = clamp(Number(inp.value) / 100, 0, 1);
+          if (this.sfx) {
+            this.sfx.setVolumes(a === "mvol" ? val : this.sfx.musicVol, a === "tvol" ? val : this.sfx.typingVol);
+          }
+          this._persistAudio();
+        }
+      });
+      on(this.view.hudStage, "click", (e) => {
         const b = e.target.closest("button");
-        if (!b) return;
+        if (!b || b.classList.contains("hud-unhide")) return;
         const a = b.dataset.a;
         if (a === "close") stop(false);
         else if (a === "live") stop(true);
         else if (a === "replay") restart();
-        else if (a === "hide") this.setHudHidden(true);
-        else if (a === "rec") this.toggleRecording();
+        else if (a === "more") this.toggleMenu();
+        else if (a === "hide") {
+          this.toggleMenu(false);
+          this.setHudHidden(true);
+        } else if (a === "rec") this.toggleRecording();
         else if (a === "rec-hud") {
           this.recordShowHud = !this.recordShowHud;
           this._persistAudio();
           this.renderRecBtn();
+        } else if (a === "freeplay") {
+          this.setFreePlay(!this.freePlay);
         } else if (a === "tour") {
           this.tour = !this.tour;
           b.classList.toggle("on", this.tour);
@@ -4339,18 +4754,37 @@
           else this.sfx.setTyping(!this.sfx.typingOn);
           this._persistAudio();
           setTimeout(() => this.renderSoundBtn(), 60);
-        } else if (a === "speed") {
-          this.speedIx = (this.speedIx + 1) % this.speeds.length;
+        } else if (a === "speed-set") {
+          this.speedIx = clamp(Number(b.dataset.v) || 0, 0, this.speeds.length - 1);
           this.engine.speed = this.speeds[this.speedIx];
-          b.textContent = this.speeds[this.speedIx] + "×";
+          this.renderMenuUI();
+        } else if (a === "pack") {
+          const p = b.dataset.v || "groove";
+          if (this.sfx) {
+            this.sfx.setSoundPack(p);
+            if (this.sfx.blocked) this.sfx.resume();
+          }
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "cstyle") {
+          const cs = b.dataset.v || "crystal";
+          const next = Object.assign({}, window.__swarmGlassConfig || {}, { cursorStyle: cs });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
         }
       });
     }
 
     _persistAudio() {
-      const cfg = Object.assign({}, window.__swarmGlassConfig || {}, {
+      const base = window.__swarmGlassConfig || {};
+      const cfg = Object.assign({}, base, {
         musicOn: this.sfx ? this.sfx.musicOn : true,
         typingOn: this.sfx ? this.sfx.typingOn : true,
+        soundPack: this.sfx ? this.sfx.soundPack : (base.soundPack || "groove"),
+        musicVol: this.sfx ? this.sfx.musicVol : (typeof base.musicVol === "number" ? base.musicVol : 0.85),
+        typingVol: this.sfx ? this.sfx.typingVol : (typeof base.typingVol === "number" ? base.typingVol : 0.95),
         recordShowHud: !!this.recordShowHud,
       });
       window.__swarmGlassConfig = cfg;
@@ -4681,9 +5115,19 @@
       const hr = v.hudRoot || v.root;
       hr.querySelector('[data-a="live"]').hidden = false;
       hr.querySelector('[data-a="replay"]').hidden = false;
-      hr.querySelector('[data-a="tour"]').hidden = true;
-      hr.querySelector('[data-a="speed"]').hidden = true;
+      const fp = hr.querySelector('[data-a="freeplay"]');
+      if (fp) fp.hidden = false;
+      const tb = hr.querySelector('[data-a="tour"]');
+      if (tb) tb.hidden = true;
       this.tour = false;
+      this.renderMenuUI();
+      if (window.__swarmBootMode) {
+        const stay = (window.__swarmBootConfig && typeof window.__swarmBootConfig.autoExitMs === "number")
+          ? window.__swarmBootConfig.autoExitMs : 450;
+        setTimeout(() => {
+          if (!this.dead && !this.freePlay) stop(true);
+        }, stay);
+      }
     }
 
     destroy(reveal) {

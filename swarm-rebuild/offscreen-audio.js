@@ -1,12 +1,11 @@
 /*
- * Chrome MV3 Offscreen 独立双通道音频桥接外壳
- * 实际音频合成与 112 BPM 律动编排由共享引擎 LiquidGlassGroove（groove-audio.js）完成。
+ * Chrome MV3 Offscreen 独立双通道音频桥接外壳（v5.0.0）
+ * 支持 3 套风格包、独立音乐/打字音量调节与本地/外链自定义音源。
  */
 (() => {
   "use strict";
 
   const engine = new LiquidGlassGroove({ musicOn: true, typingOn: true });
-  // 加载后立即尝试预热 AudioContext
   engine.init();
 
   chrome.runtime.onConnect.addListener((port) => {
@@ -19,6 +18,7 @@
           blocked: engine.blocked,
           musicOn: engine.musicOn,
           typingOn: engine.typingOn,
+          soundPack: engine.soundPack,
         });
       } catch (_) {}
     };
@@ -37,6 +37,16 @@
         case "setTyping":
           engine.setTyping(msg.on);
           replyState();
+          break;
+        case "setSoundPack":
+          engine.setSoundPack(msg.pack);
+          replyState();
+          break;
+        case "setVolumes":
+          engine.setVolumes(msg.musicVol, msg.typingVol);
+          break;
+        case "setCustomAudio":
+          engine.setCustomAudio({ customMusicUrl: msg.customMusicUrl, customTypingUrl: msg.customTypingUrl });
           break;
         case "intro":
           engine.intro();
