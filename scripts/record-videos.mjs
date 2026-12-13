@@ -117,31 +117,37 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
   fs.rmSync(tmpFrames, { recursive: true, force: true });
   fs.mkdirSync(tmpFrames, { recursive: true });
 
-  const frames = [];
+  const rawFrames = [];
   let recording = true;
 
-  cdp.on("Page.screencastFrame", async ({ data, metadata, sessionId }) => {
+  cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+    try { cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {}); } catch (_) {}
     if (recording) {
-      const idx = frames.length;
-      const fp = path.join(tmpFrames, `f_${String(idx).padStart(4, "0")}.png`);
-      fs.writeFileSync(fp, Buffer.from(data, "base64"));
-      frames.push({ fp, ts: metadata.timestamp || performance.now() / 1000 });
+      rawFrames.push({ data, ts: metadata.timestamp || performance.now() / 1000 });
     }
-    try { await cdp.send("Page.screencastFrameAck", { sessionId }); } catch (_) {}
   });
 
-  await cdp.send("Page.startScreencast", { format: "png", maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
   const result = await fn();
   recording = false;
   await cdp.send("Page.stopScreencast").catch(() => {});
 
-  if (frames.length < 2) throw new Error(`Too few frames captured for ${name}: ${frames.length}`);
+  if (rawFrames.length < 2) throw new Error(`Too few frames captured for ${name}: ${rawFrames.length}`);
+  const frames = [];
+  for (let i = 0; i < rawFrames.length; i++) {
+    const fp = path.join(tmpFrames, `f_${String(i).padStart(4, "0")}.jpg`);
+    fs.writeFileSync(fp, Buffer.from(rawFrames[i].data, "base64"));
+    frames.push({ fp, ts: rawFrames[i].ts });
+  }
+  rawFrames.length = 0;
   const lines = [];
+  let totalSec = 0;
   for (let i = 0; i < frames.length; i++) {
     const dur =
       i < frames.length - 1
-        ? Math.max(0.02, Math.min(0.5, frames[i + 1].ts - frames[i].ts))
-        : 0.25;
+        ? Math.max(0.016, Math.min(0.25, frames[i + 1].ts - frames[i].ts))
+        : 0.2;
+    totalSec += dur;
     lines.push(`file '${frames[i].fp.replace(/\\/g, "/")}'`);
     lines.push(`duration ${dur.toFixed(4)}`);
   }
@@ -153,10 +159,9 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
   const outSheet = path.join(REC_DIR, `sheet-${name}.png`);
   execFileSync(
     FFMPEG,
-    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-vf", "fps=30,scale=1280:800:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "19", outMp4],
+    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-vf", "fps=30,scale=1280:800:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", outMp4],
     { stdio: "pipe" }
   );
-  const totalSec = frames.reduce((s, f, idx) => s + (idx < frames.length - 1 ? Math.max(0.02, Math.min(0.5, frames[idx + 1].ts - f.ts)) : 0.25), 0);
   const sheetFps = (5.6 / Math.max(2, totalSec)).toFixed(4);
   execFileSync(
     FFMPEG,
@@ -174,7 +179,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
         "-i",
         outMp4,
         "-vf",
-        "fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer",
+        "fps=24,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=192:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a",
         outGif,
       ],
       { stdio: "pipe" }
@@ -182,7 +187,16 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
   }
 
   fs.rmSync(tmpFrames, { recursive: true, force: true });
-  return { name, outMp4, outGif, outSheet, frameCount: frames.length, ...result };
+  return {
+    name,
+    outMp4,
+    outGif,
+    outSheet,
+    frameCount: frames.length,
+    durationSec: Number(totalSec.toFixed(2)),
+    captureFps: Number((frames.length / Math.max(0.1, totalSec)).toFixed(1)),
+    ...result,
+  };
 }
 
 (async () => {
@@ -204,6 +218,7 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       "--window-size=1280,800",
       "--no-first-run",
       "--no-default-browser-check",
+      "--disable-gpu-vsync",
       "--disable-background-timer-throttling",
       "--disable-renderer-backgrounding",
       "about:blank",
@@ -280,26 +295,27 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
       await cdp.send("Runtime.evaluate", { expression: grooveCode });
       await cdp.send("Runtime.evaluate", { expression: swarmCode });
 
-      // Wait for build to start and run cleanly at 3x so full viewport rebuild completes on camera
+      // Keep user mouse off-page (mouse = null) so on completion all cursors stream straight to bottom-right and vanish
       for (let i = 0; i < 60; i++) {
         await sleep(150);
         const st = await cdp.send("Runtime.evaluate", {
           returnByValue: true,
-          expression: `(() => { const a = window.__swarmRebuild?.app; if (a?.engine?.started) a.engine.speed = 3; return { started: !!a?.engine?.started }; })()`,
+          expression: `(() => { const a = window.__swarmRebuild?.app; if (a?.engine?.started) a.engine.speed = 2.4; return { started: !!a?.engine?.started }; })()`,
         });
         if (st.result?.value?.started) break;
       }
 
-      // Wait until ALL visible viewport tasks finish (backlog === 0) so the page is genuinely finished on camera
+      // Wait until ALL visible viewport tasks finish (backlog === 0)
       for (let i = 0; i < 75; i++) {
-        await sleep(200);
+        await sleep(160);
         const st = await cdp.send("Runtime.evaluate", {
           returnByValue: true,
           expression: `(() => {
             const a = window.__swarmRebuild?.app;
             const e = a?.engine;
             if (!e) return { done: true };
-            if (e.started) e.speed = 3;
+            if (e.started) e.speed = 2.4;
+            e.mouse = null;
             return { backlog: e.backlog(), active: e.cursors.filter(c => !!c.task).length, complete: !!a.complete };
           })()`,
         });
@@ -307,11 +323,12 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
         if (!v || v.complete || (v.backlog === 0 && v.active === 0)) break;
       }
 
-      // Flush unrendered below-the-fold tasks (> frontier) and wait until onComplete() & flocking activate
+      // Flush below-the-fold tasks (> frontier) so complete state fires while cursors stream to bottom-right and vanish
       await cdp.send("Runtime.evaluate", {
         expression: `(() => {
           const e = window.__swarmRebuild?.app?.engine;
           if (!e) return;
+          e.mouse = null;
           for (const t of e.tasks) {
             if (t.state === "wait" && t.gate > e.frontier) {
               t.state = "done";
@@ -324,41 +341,22 @@ async function recordScenario(cdp, name, fn, makeGif = false) {
         })()`,
       });
 
-      for (let i = 0; i < 40; i++) {
-        await sleep(120);
+      // Wait until every cursor flies out bottom-right and disappears (cursors.length === 0)
+      for (let i = 0; i < 35; i++) {
+        await sleep(100);
         const st = await cdp.send("Runtime.evaluate", {
           returnByValue: true,
-          expression: `(() => { const a = window.__swarmRebuild?.app; return { complete: !!a?.complete, flocking: !!a?.engine?.flocking }; })()`,
+          expression: `(() => { const a = window.__swarmRebuild?.app; const e = a?.engine; return { complete: !!a?.complete, count: e ? e.cursors.length : 0 }; })()`,
         });
-        if (st.result?.value?.complete && st.result?.value?.flocking) break;
+        if (st.result?.value?.complete && st.result?.value?.count === 0) break;
       }
-
-      // Phase A: User mouse ON the page -> cursors spawn/orbit in a clean circle around the pointer (~2.4s)
-      await sweepMouse(cdp, [[640, 390], [652, 396], [640, 408], [628, 396], [640, 390]], 2400);
-      const midStats = await cdp.send("Runtime.evaluate", {
-        returnByValue: true,
-        expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? { complete: !!window.__swarmRebuild.app.complete, flocking: !!e.flocking, hasMouse: !!e.mouse, cursorsDuringHover: e.cursors.length } : null; })()`,
-      });
-
-      // Phase B: User mouse LEAVES the page -> all cursors stream smoothly toward bottom-right and disappear cleanly (~2.8s)
-      await cdp.send("Runtime.evaluate", {
-        expression: `(() => { const e = window.__swarmRebuild?.app?.engine; if (e) e.mouse = null; })()`,
-      });
-      for (let i = 0; i < 30; i++) {
-        await sleep(120);
-        const st = await cdp.send("Runtime.evaluate", {
-          returnByValue: true,
-          expression: `(() => { const e = window.__swarmRebuild?.app?.engine; return e ? e.cursors.length : 0; })()`,
-        });
-        if (st.result?.value === 0) break;
-      }
-      await sleep(850); // Hold 0.85s showing 100% clean finished page with zero cursors
+      await sleep(450); // Brief clean pause showing completed page with zero cursors, then stop recording immediately
 
       const endStats = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(() => { const a = window.__swarmRebuild?.app; const hr = a?.view ? (a.view.hudRoot || a.view.root) : null; return a ? { items: a.model?.items?.length || 0, tasks: a.model?.tasks?.length || 0, done: a.engine?.doneCount || 0, complete: !!a.complete, cursorsAfterLeave: a.engine?.cursors?.length ?? -1, theme: a.view?.theme, scrollBtn: hr?.querySelector('[data-a="tour"]')?.textContent } : null; })()`,
       });
-      return { midStats: midStats.result?.value, stats: endStats.result?.value };
+      return { stats: endStats.result?.value };
     }, true);
     console.log("Recorded:", JSON.stringify(rRepo));
 

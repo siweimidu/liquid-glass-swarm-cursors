@@ -1,6 +1,6 @@
 {
   "name": "dsh-liquid-glass-cursors",
-  "version": "5.0.1",
+  "version": "26.12.13",
   "type": "module",
   "exports": {
     ".": "./index.js",

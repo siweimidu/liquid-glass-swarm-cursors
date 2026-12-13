@@ -342,7 +342,9 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
     }
     console.log("BOOT_MODE_CHECK:", JSON.stringify({ ...bootMid, exitedCleanly, jsExcs: errs.filter((e) => e.startsWith("EXC:")) }));
 
-    // 5) Post-completion pointer leave (drain to 0 cursors via bottom-right) & return-to-orbit check
+    // 5) Scrollable page viewport-done check (WITHOUT flushing below-fold tasks):
+    //    when backlog() === 0 && !mouse -> cursors must fly bottom-right & drain to 0;
+    //    when mouse enters -> cursors return & orbit!
     errs.length = 0;
     await cdp.send("Page.navigate", { url: "http://127.0.0.1:4183/demo/index.html" });
     await sleep(600);
@@ -350,7 +352,7 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
     await cdp.send("Runtime.evaluate", { expression: lgCode });
     await cdp.send("Runtime.evaluate", { expression: grooveCode });
     await cdp.send("Runtime.evaluate", { expression: swarmCode });
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 45; i++) {
       await sleep(200);
       const st = await cdp.send("Runtime.evaluate", {
         returnByValue: true,
@@ -359,10 +361,7 @@ for n,x0,y0,w,h in [("hud_pill",20,20,280,44),("box_sq",330,20,96,96),("box_wide
           const e = a?.engine;
           if (!e) return false;
           if (e.started) e.speed = 4;
-          if (e.started && e.backlog() === 0 && e.cursors.every(c => !c.task)) {
-            for (const t of e.tasks) if (t.state === "wait") { t.state = "done"; t.doneAt = e.time; e.waitCount = Math.max(0, e.waitCount - 1); e.doneCount++; }
-          }
-          return !!a.complete && !!e.flocking;
+          return e.started && e.backlog() === 0 && e.cursors.every(c => !c.task);
         })()`,
       });
       if (st.result?.value) break;

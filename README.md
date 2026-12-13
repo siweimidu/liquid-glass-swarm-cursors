@@ -1,4 +1,4 @@
-# 液态玻璃流动鼠标重构页面动画（Liquid Glass Cursors v5.0.1）
+# 液态玻璃流动鼠标重构页面动画（Liquid Glass Cursors v26.12.13）
 
 > 液态玻璃流动鼠标重构页面动画（包含 **Chrome 桌面/移动端浏览器扩展**、**网页启动动画中文 Skill**、**双通道音频中文 Skill** 与 **DeepSeek Harness 侧边栏预览插件**）—— 基于 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) 苹果液态玻璃光学引擎与 [DhvanilPatel/swarm-cursors](https://github.com/DhvanilPatel/swarm-cursors) 协同重塑灵感打造：具备 **移动端与窄屏自适应**、**极简 `⋯` 折叠式控制栏**、**4 种液态玻璃光标外形**、**3 套音效风格包 + 本地/外置自定义音源**、**自由接管互动玩法（爆发 / 拖拽框选 / 漩涡）**、**屏幕可见按钮 / 成片无栏纯净录屏**、**建站完成后无鼠标自动飞往右下角消散（有鼠标则围绕旋转）**，以及 **一句话为网页加开屏启动动画（零按钮自动退场）** 的 Skill 与 DeepSeek Harness (`dsh`) 侧边栏插件。
 
@@ -7,7 +7,7 @@
 - 仓库实机高清录屏：[recordings/github-repo-demo.mp4](recordings/github-repo-demo.mp4) | 关键帧拼图：[recordings/sheet-github-repo-demo.png](recordings/sheet-github-repo-demo.png)
 - **配乐与打字声试听**：**[试听 128 BPM 律动混音与高速连打（MP3）](recordings/groove-preview.mp3)** | [天蓝白玻璃双色新图标预览](recordings/icon-preview.png)
 - 更多演示视频：[深色模式](recordings/demo-dark.mp4) · [浅色模式](recordings/demo-light.mp4) · [Hyperiux 真实站兼容演示](recordings/hyperiux-real-site.mp4) · [设置面板预览](recordings/options-preview.png)
-- 四件套一键下载：**[GitHub Releases (`v5.0.1`)](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest)**（也可直接使用仓库 [`packages/`](packages/) 目录下的离线压缩包）
+- 四件套一键下载：**[GitHub Releases (`v26.12.13`)](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest)**（也可直接使用仓库 [`packages/`](packages/) 目录下的离线压缩包）
 
 ![液态玻璃图标与扩展卡片预览](recordings/icon-preview.png)
 
@@ -17,7 +17,7 @@
 
 | 序号 | 压缩包文件名 | 它是什么？有什么用？ | 适用人群与使用方式 |
 | :---: | :--- | :--- | :--- |
-| **1** | `liquid-glass-swarm-extension.zip` | **Chrome / 移动端浏览器扩展本体**。把当前浏览的任意网页瞬间变成苹果风液态玻璃游标群重塑现场（含 4 种光标、3 套音效、自由玩耍互动、成片无栏录屏）。 | **普通浏览/录屏玩家必装**。解压出 `swarm-rebuild/` → 打开 `chrome://extensions/` → 开开发者模式 → 加载已解压扩展。 |
+| **1** | `liquid-glass-swarm-extension.zip` | **Chrome / 移动端浏览器扩展本体（v26.12.13）**。把当前浏览的任意网页瞬间变成苹果风液态玻璃游标群重塑现场（含 4 种光标、3 套音效、自由玩耍互动、成片无栏录屏）。 | **普通浏览/录屏玩家必装**。解压出 `swarm-rebuild/` → 打开 `chrome://extensions/` → 开开发者模式 → 加载已解压扩展。 |
 | **2** | `liquid-glass-page-boot-skill.zip` | **「一句话给网页加液态玻璃开屏启动动画」中文 Skill**（自带零按钮单文件 `liquid-glass-boot.js`）。让 AI 帮你的网页项目一键加上开屏游标重建动画，**无底部控制栏、播完自动退场**。 | **网页/前端开发者使用 AI Agent（Antigravity / Claude Code / Codex / Cursor）时必装**。解压放到 `~/.agents/skills/`（或 `~/.claude/skills/`），然后直接说 **「给这个网页的启动效果加上液态玻璃游标重构动画」**。 |
 | **3** | `dual-audio-channel-control-skill.zip` | **「网页双通道独立音频控制」中文 Skill**（与游标动画无关）。沉淀了本扩展 **音乐 + 打字音效独立静音开关、防爆音斜坡与 MV3 Offscreen 绕过 Autoplay** 的工程规范与 `DualAudioMixer` 基类。 | **想在其他网页/扩展项目里复用“音乐和打字声分开开关、不卡顿不爆音”机制的开发者按需安装**。解压放到 `~/.agents/skills/` 后向 AI 提双音频需求即可。 |
 | **4** | `dsh-liquid-glass-cursors-plugin.zip` | **DeepSeek Harness (`dsh`) 侧边栏预览插件**。AI 写/改网页时，自动在 Harness 右侧边栏以**零按钮液态玻璃启动动画**逐块画出网页，画完自动退场；修改代码自动重播。 | **DeepSeek Harness 用户专用**。解压后在 DSH 执行 `plugin_manager install_bundle <绝对路径>` 或图形界面导入本地包。 |
@@ -26,7 +26,7 @@
 
 ---
 
-## v5.0.1 核心新增特性
+## v26.12.13 核心特性与说明
 
 1. **极简折叠控制栏（`⋯` 弹出菜单，拒绝按钮堆砌）**
    - 底部主控制栏精简为状态进度、**`滚动`**、**`● 录制`**、完成后显现 **`自由玩耍` / `重播` / `返回页面`**、**`⋯`**、**`✕`**。
@@ -58,7 +58,7 @@
 ## 一、Chrome 浏览器扩展安装与使用教程（`liquid-glass-swarm-extension.zip`）
 
 ### 1. 安装与升级扩展
-1. 从 [**GitHub Releases (`v5.0.1`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/liquid-glass-swarm-extension.zip`](packages/liquid-glass-swarm-extension.zip) 下载并解压，确认得到包含 `manifest.json` 的 `swarm-rebuild` 文件夹。
+1. 从 [**GitHub Releases (`v26.12.13`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/liquid-glass-swarm-extension.zip`](packages/liquid-glass-swarm-extension.zip) 下载并解压，确认得到包含 `manifest.json` 的 `swarm-rebuild` 文件夹。
 2. Chrome 地址栏访问 `chrome://extensions/` → 打开右上角 **「开发者模式」** → 点击 **「加载已解压的扩展程序」** → 选中解压后的 `swarm-rebuild` 文件夹（移动端可选支持 Chromium 扩展的 Android 浏览器，如 Kiwi Browser / Mises Browser）。
 3. **升级覆盖**：解压覆盖原文件夹后，在 `chrome://extensions/` 点击卡片右下角 **刷新** 按钮即可。
 
@@ -104,10 +104,10 @@
 
 ## 三、DeepSeek Harness (`dsh`) 插件安装与使用教程（`dsh-liquid-glass-cursors-plugin.zip`）
 
-本插件（`dsh-liquid-glass-cursors` v5.0.0）参照 DeepSeek Harness 侧边栏实时预览架构实现：在 AI 编写或更新 HTML 网页时，Harness 右侧栏会自动打开预览地址并**以零按钮液态玻璃游标动画构建页面**，源码零改动、动画播完自动恢复交互，文件每次修改自动重播。
+本插件（`dsh-liquid-glass-cursors` v26.12.13）参照 DeepSeek Harness 侧边栏实时预览架构实现：在 AI 编写或更新 HTML 网页时，Harness 右侧栏会自动打开预览地址并**以零按钮液态玻璃游标动画构建页面**，源码零改动、动画播完自动恢复交互，文件每次修改自动重播。
 
 ### 1. 安装方式
-从 [**GitHub Releases (`v5.0.1`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/dsh-liquid-glass-cursors-plugin.zip`](packages/dsh-liquid-glass-cursors-plugin.zip) 下载并解压出 `dsh-liquid-glass-cursors` 目录（内含 `package.json`、`index.js`、`client.js`、`runtime.js`、`cordis.patch.yml`、`icon.svg`、`locale/`）：
+从 [**GitHub Releases (`v26.12.13`)**](https://github.com/siweimidu/liquid-glass-swarm-cursors/releases/latest) 或 [`packages/dsh-liquid-glass-cursors-plugin.zip`](packages/dsh-liquid-glass-cursors-plugin.zip) 下载并解压出 `dsh-liquid-glass-cursors` 目录（内含 `package.json`、`index.js`、`client.js`、`runtime.js`、`cordis.patch.yml`、`icon.svg`、`locale/`）：
 
 - **方式 A：Harness 命令一行安装（推荐）**
   在 DeepSeek Harness 中执行 `plugin_manager install_bundle` 指向解压后的插件目录绝对路径：
@@ -128,8 +128,8 @@
 ```text
 liquid-glass-swarm-cursors/
 ├── rust-core/                             # Rust WebAssembly 核心源码（no-alloc · O(N) 空间哈希）
-├── swarm-rebuild/                         # Chrome Manifest V3 扩展源码（v5.0.0 桌面/移动双端通用）
-│   ├── manifest.json                      # MV3 清单（v5.0.0）
+├── swarm-rebuild/                         # Chrome Manifest V3 扩展源码（v26.12.13 桌面/移动双端通用）
+│   ├── manifest.json                      # MV3 清单（v26.12.13）
 │   ├── groove-audio.js                    # 3 套风格包 + 独立音量 + 自定义本地/外置音源解码
 │   ├── offscreen.html / offscreen-audio.js# MV3 Offscreen 音频文档（绕过页面 Autoplay/CSP 限制）
 │   ├── liquid-glass.js                    # 液态玻璃光学引擎与 4 套风格光标图集

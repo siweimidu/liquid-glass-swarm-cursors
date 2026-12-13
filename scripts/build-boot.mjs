@@ -63,7 +63,7 @@ function buildBundle({ dshPoller = false } = {}) {
     : "";
 
   return `/*
- * Liquid Glass Cursors v5.0.0 — 零按钮网页启动动画单文件包
+ * Liquid Glass Cursors v26.12.13 — 零按钮网页启动动画单文件包
  * 由 scripts/build-boot.mjs 自动构建，纯前端零外部依赖（内含 Rust/WASM 物理内核 + 液态玻璃 SDF + 双通道音频）
  */
 (function () {

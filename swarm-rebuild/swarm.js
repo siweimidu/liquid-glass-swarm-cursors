@@ -1648,8 +1648,8 @@
 .selections{z-index:2}
 .fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .badges{z-index:4}
-.sel-box{position:absolute;left:0;top:0;will-change:transform,width,height;contain:layout style paint}
-.sel-glass{position:absolute;inset:0;border-radius:inherit;overflow:hidden;clip-path:inset(0 round inherit);background:var(--lg-sel-bg);-webkit-backdrop-filter:blur(6px) saturate(175%);backdrop-filter:blur(6px) saturate(175%);box-shadow:var(--lg-sel-shadow);pointer-events:none}
+.sel-box{position:absolute;left:0;top:0;will-change:transform;contain:layout style paint}
+.sel-glass{position:absolute;inset:0;border-radius:inherit;overflow:hidden;clip-path:inset(0 round inherit);background:var(--lg-sel-bg);box-shadow:var(--lg-sel-shadow);pointer-events:none}
 .sel-glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--lg-sel-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .sel-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 68% 22% at 50% 4%,rgba(255,255,255,.36),transparent 72%),radial-gradient(ellipse 56% 16% at 50% 96%,rgba(255,255,255,.16),transparent 72%);pointer-events:none}
 .sel-box.accent .sel-glass{background:linear-gradient(155deg,rgba(10,132,255,.10),rgba(255,255,255,.04));box-shadow:0 8px 26px rgba(10,132,255,.10),inset 0 0 0 .75px var(--lg-accent-rim),inset 0 1px 0 rgba(255,255,255,.65)}
@@ -1659,7 +1659,7 @@
 .sel-h.tr{top:-3.5px;right:-3.5px}
 .sel-h.bl{bottom:-3.5px;left:-3.5px}
 .sel-h.br{bottom:-3.5px;right:-3.5px}
-.badge{position:absolute;left:0;top:0;padding:3px 9px;border-radius:999px;background:var(--lg-badge-bg);-webkit-backdrop-filter:blur(16px) saturate(185%);backdrop-filter:blur(16px) saturate(185%);color:var(--lg-badge-fg);border:.75px solid var(--lg-badge-border);box-shadow:0 4px 14px rgba(0,0,0,.10),inset 0 1px 0 var(--lg-badge-rim);font:500 11px/14px var(--lg-font);letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums;will-change:transform;contain:layout style paint}
+.badge{position:absolute;left:0;top:0;padding:3px 9px;border-radius:999px;background:var(--lg-badge-bg);color:var(--lg-badge-fg);border:.75px solid var(--lg-badge-border);box-shadow:0 4px 12px rgba(0,0,0,.10),inset 0 1px 0 var(--lg-badge-rim);font:500 11px/14px var(--lg-font);letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums;will-change:transform;contain:layout style paint}
 .badge.accent{border-color:var(--lg-accent-rim);color:var(--lg-accent)}
 .rulers{position:absolute;inset:0;pointer-events:none;z-index:4}
 .ruler{position:absolute;background:var(--lg-ruler-bg);-webkit-backdrop-filter:blur(18px) saturate(185%);backdrop-filter:blur(18px) saturate(185%);pointer-events:none;will-change:transform;contain:layout style paint}
@@ -1676,8 +1676,7 @@
 .intro-lens::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 65% 36% at 28% 16%,rgba(255,255,255,.42),transparent 72%);pointer-events:none}
 .intro img{display:block;width:48px;height:48px;object-fit:contain;border-radius:12px;filter:drop-shadow(0 2px 6px rgba(15,23,42,.12))}
 .intro .mono{width:46px;height:46px;border-radius:13px;background:var(--lg-hud-btn);color:var(--lg-hud-fg);font:600 22px/46px var(--lg-font);text-align:center}
-.hud{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:7px;padding:7px 8px 7px 14px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);color:var(--lg-hud-fg);border-radius:999px;overflow:hidden;clip-path:inset(0 round 999px);box-shadow:var(--lg-hud-shadow);font:500 12px/1 var(--lg-font);letter-spacing:-.01em;pointer-events:auto;transition:opacity .45s ease,transform .5s cubic-bezier(.2,.8,.2,1);white-space:nowrap;user-select:none;z-index:5}
-.stage[data-lg-refract="1"] .hud{backdrop-filter:url(#lg-hud-pill)}
+.hud{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:7px;padding:7px 8px 7px 14px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);color:var(--lg-hud-fg);border-radius:999px;overflow:hidden;clip-path:inset(0 round 999px);box-shadow:var(--lg-hud-shadow);font:500 12px/1 var(--lg-font);letter-spacing:-.01em;pointer-events:auto;transition:opacity .45s ease,transform .5s cubic-bezier(.2,.8,.2,1);white-space:nowrap;user-select:none;z-index:5}
 .hud::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .hud::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 74% 34% at 50% 6%,rgba(255,255,255,.36),transparent 74%),radial-gradient(ellipse 64% 26% at 50% 94%,rgba(255,255,255,.16),transparent 76%);pointer-events:none}
 .hud.on{opacity:1;transform:translate(-50%,0)}
@@ -1965,7 +1964,7 @@
       this.status = $h(".status");
       this.barFill = $h(".bar i");
       this.dots = $h(".dots");
-      this._dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      this._dpr = Math.max(1, Math.min(1.5, window.devicePixelRatio || 1));
       this.cursorAtlas = LG && typeof LG.createCursorAtlas === "function" ? LG.createCursorAtlas(this._dpr, "crystal") : null;
       this._selPool = [];
       this._badgePool = [];
@@ -2079,7 +2078,7 @@
     measure() {
       this.W = innerWidth;
       this.H = innerHeight;
-      this._dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      this._dpr = Math.max(1, Math.min(1.5, window.devicePixelRatio || 1));
       if (this.fxCanvas) {
         const pw = Math.max(1, Math.round(this.W * this._dpr));
         const ph = Math.max(1, Math.round(this.H * this._dpr));
@@ -2517,9 +2516,8 @@
         }
       }
 
-      // 4. 混合选区渲染：最多 6 个 DOM 液态玻璃选区（Top-2 带完整 RGB 色散折射），其余直接在 fxCanvas 上绘制，防止 500 游标 DOM/GPU 爆炸
-      const refractOn = !!(this.glassConfig && this.glassConfig.refraction && LG);
-      const maxDomSel = 6;
+      // 4. 混合选区渲染：最多 4 个 DOM 晶透选区，其余直接在 fxCanvas 批处理绘制，彻底消除 GPU backdrop-filter 读回掉帧
+      const maxDomSel = 4;
       const domBoxes = [];
       if (boxes.length <= maxDomSel) {
         for (let i = 0; i < boxes.length; i++) domBoxes.push(boxes[i]);
@@ -2552,21 +2550,6 @@
         }
       }
 
-      const tier1Set = new Set();
-      if (refractOn && domBoxes.length) {
-        if (WASM && typeof WASM.rankBoxes === "function") {
-          const topIdx = WASM.rankBoxes(domBoxes, 2);
-          for (let i = 0; i < topIdx.length; i++) tier1Set.add(topIdx[i]);
-        } else {
-          const cands = domBoxes
-            .map((bx, idx) => ({ idx, area: bx.area, w: bx.w, h: bx.h }))
-            .filter((c) => c.w >= 28 && c.h >= 28)
-            .sort((a, b) => b.area - a.area)
-            .slice(0, 2);
-          for (const c of cands) tier1Set.add(c.idx);
-        }
-      }
-
       for (let i = 0; i < domBoxes.length; i++) {
         const bx = domBoxes[i];
         const node = this._getSelBox(i);
@@ -2578,13 +2561,6 @@
         node.style.borderRadius = `${rad}px`;
         node.classList.toggle("has-h", bx.handles);
         node.classList.toggle("accent", bx.accent);
-        const fUrl = tier1Set.has(i) ? `url(#${LG.pickBoxFilterId(bx.w, bx.h)})` : "";
-        const glass = node._glass;
-        if (glass && node._bf !== fUrl) {
-          glass.style.backdropFilter = fUrl;
-          glass.style.webkitBackdropFilter = fUrl;
-          node._bf = fUrl;
-        }
       }
       for (let i = domBoxes.length; i < this._selPool.length; i++) {
         if (this._selPool[i].style.display !== "none") this._selPool[i].style.display = "none";
@@ -3164,6 +3140,59 @@
         if (this.follow(dt, this.cursors, center, 0.7) && this.ready) this.start();
         return;
       }
+
+      if (this.backlog() === 0 && this.cursors.every((c) => !c.task)) {
+        if (!this.mouse) {
+          // 建站已完成（包括当前视口所有元素重塑完毕）且页面上没有用户鼠标：全部游标飞向右下角彻底消失
+          for (const c of [...this.cursors]) {
+            c.follow = false;
+            c.ov = null;
+            c.shape = "arrow";
+            if (!c.leaving || !c.gen) {
+              c.leaving = true;
+              c.gen = this.leave(c, true);
+            }
+            if (c.gen.next(dt).done) {
+              if (c.worked) this.retired++;
+              const ix = this.cursors.indexOf(c);
+              if (ix !== -1) this.cursors.splice(ix, 1);
+            }
+          }
+          return;
+        }
+        // 页面上有用户鼠标：围绕鼠标所在位置呈圆形不断旋转
+        for (const c of this.cursors) {
+          if (c.leaving || !c.follow) {
+            c.leaving = false;
+            c.follow = true;
+            c.gen = null;
+            c.ov = null;
+            c.shape = "arrow";
+          }
+        }
+        const den = this.density || DEFAULT_DENSITY;
+        this.spawnCooldown -= dt;
+        if (this.cursors.length < den.flock && this.spawnCooldown <= 0) {
+          const p = this.fromViewport(vp.ox + vp.vw + 36 + rand(0, 48), vp.oy + vp.vh + 36 + rand(0, 48));
+          const c = this.makeCursor(p.x, p.y);
+          c.follow = true;
+          this.cursors.push(c);
+          this.spawnCooldown = 0.025;
+        }
+        this.follow(dt, this.cursors);
+        return;
+      }
+
+      if (avail.length > 0) {
+        for (const c of this.cursors) {
+          if (!c.task && (c.follow || c.leaving)) {
+            c.follow = false;
+            c.leaving = false;
+            c.gen = null;
+          }
+        }
+      }
+
       if (this.cursors.some((c) => c.follow))
         this.follow(
           dt,

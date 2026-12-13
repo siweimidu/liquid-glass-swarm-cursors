@@ -156,6 +156,7 @@ class CDP {
         const a = window.__swarmRebuild && window.__swarmRebuild.app;
         if (a && a.engine) {
           a.engine.flocking = true;
+          a.engine.mouse = { x: 640, y: 400 };
           while (a.engine.cursors.length < 500) {
             const c = a.engine.makeCursor(60 + (a.engine.cursors.length % 25) * 46, 50 + Math.floor(a.engine.cursors.length / 25) * 35);
             c.follow = true;

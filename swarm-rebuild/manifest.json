@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Liquid Glass Cursors",
-  "version": "5.0.1",
+  "version": "26.12.13",
   "description": "一键用苹果风液态玻璃游标群把当前网页拆开重构（支持桌面与移动端）。提供 4 种玻璃光标外形、3 套音效风格包、自定义本地/外置音源、自由接管互动及纯净无按钮录屏。快捷键 Alt+Shift+S。",
   "action": {
     "default_title": "Liquid Glass Cursors（Alt+Shift+S）",
