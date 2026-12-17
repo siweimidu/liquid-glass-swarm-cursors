@@ -1,5 +1,5 @@
 /*
- * Liquid Glass Cursors v26.12.13 — 零按钮网页启动动画单文件包
+ * Liquid Glass Cursors v26.12.17 — 零按钮网页启动动画单文件包
  * 由 scripts/build-boot.mjs 自动构建，纯前端零外部依赖（内含 Rust/WASM 物理内核 + 液态玻璃 SDF + 双通道音频）
  */
 (function () {
@@ -543,14 +543,14 @@
     "#0D99FF", "#FF3B30", "#34C759", "#AF52DE", "#FF9500",
     "#FF2D55", "#00C7BE", "#5856D6", "#EAB308", "#06B6D4",
   ]);
-  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "custom"]);
+  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "星云漫步", "天际和鸣", "原野追逐", "custom"]);
 
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
     swarmDensity: "standard", // "standard" (24) | "dense" (48) | "mega" (72) | "ultra" (120)
     cursorMin: 4,             // 游标数量下限（1..120）
-    cursorMax: 32,            // 游标数量上限（cursorMin..120）
+    cursorMax: 24,            // 游标数量上限（cursorMin..120，与标准档位 24 一致）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
     cursorScale: 1.2,         // 游标显示缩放倍率 (0.7..2.0，默认 1.2× 更清晰)
@@ -563,6 +563,8 @@
     dispersion: true,         // 边缘棱镜 RGB 分光色散
     showRulers: true,         // 自适应极薄液态玻璃标尺
     ripples: true,            // 点击与落位晶莹波纹
+    showPenCursor: true,      // 绘制线条/路径时显示钢笔光标（默认开启）
+    showCrossCursor: true,    // 拉框/测距时显示十字准星光标（默认开启）
     musicOn: true,            // 128 BPM 律动背景音乐 (M)
     typingOn: true,           // 打字与点击交互音效 (K)
     recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
@@ -609,6 +611,17 @@
     return clean;
   }
 
+  function normalizePackName(raw, fallback = "自定义扩展包") {
+    if (typeof raw !== "string") return fallback;
+    let s = raw;
+    try { s = s.normalize("NFC"); } catch (_) {}
+    s = s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!s) return fallback;
+    const cps = Array.from(s);
+    if (cps.length > 40) return cps.slice(0, 39).join("") + "…";
+    return s;
+  }
+
   function parseCustomPack(rawText, filename = "") {
     if (typeof rawText !== "string" || !rawText.trim()) return null;
     const text = rawText.trim();
@@ -616,7 +629,7 @@
     if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(filename)) {
       const svg = sanitizeSvgMarkup(text);
       if (!svg) return null;
-      const baseName = (filename || "自定义 SVG 光标").replace(/\.svg$/i, "");
+      const baseName = normalizePackName((filename || "").replace(/\.svg$/i, ""), "自定义 SVG 光标");
       return {
         format: "liquid-glass-cursors-pack/v1",
         name: baseName,
@@ -650,7 +663,7 @@
       if (!cursor && !audio) return null;
       return {
         format: obj.format || "liquid-glass-cursors-pack/v1",
-        name: typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : "自定义扩展包",
+        name: normalizePackName(obj.name, "自定义扩展包"),
         cursor,
         audio,
       };
@@ -700,9 +713,14 @@
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
     const baseProf = DENSITY_PROFILES[swarmDensity];
     const rawMin = typeof src.cursorMin === "number" && !Number.isNaN(src.cursorMin) ? Math.round(src.cursorMin) : baseProf.min;
-    const cursorMin = Math.max(1, Math.min(120, rawMin));
+    let cursorMin = Math.max(1, Math.min(120, rawMin));
     const rawMax = typeof src.cursorMax === "number" && !Number.isNaN(src.cursorMax) ? Math.round(src.cursorMax) : baseProf.max;
-    const cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
+    let cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
+    // 旧版默认把 cursorMax 写成 32（和「轻量 24」的档位文案不一致）：老存档的 4/32 视为未自定义，回落档位
+    if (swarmDensity === "standard" && cursorMin === 4 && cursorMax === 32) {
+      cursorMin = baseProf.min;
+      cursorMax = baseProf.max;
+    }
     const skipIntro = typeof src.skipIntro === "boolean" ? src.skipIntro : DEFAULT_CONFIG.skipIntro;
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
     const cursorScale =
@@ -723,6 +741,8 @@
           ? false
           : DEFAULT_CONFIG.showRulers;
     const ripples = typeof src.ripples === "boolean" ? src.ripples : DEFAULT_CONFIG.ripples;
+    const showPenCursor = typeof src.showPenCursor === "boolean" ? src.showPenCursor : DEFAULT_CONFIG.showPenCursor;
+    const showCrossCursor = typeof src.showCrossCursor === "boolean" ? src.showCrossCursor : DEFAULT_CONFIG.showCrossCursor;
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
@@ -772,6 +792,8 @@
       dispersion,
       showRulers,
       ripples,
+      showPenCursor,
+      showCrossCursor,
       musicOn,
       typingOn,
       recordShowHud,
@@ -1482,6 +1504,7 @@
     SAMPLE_PACK_JSON,
     sanitizeConfig,
     parseCustomPack,
+    normalizePackName,
     resolveCustomSvg,
     sanitizeSvgMarkup,
     createDefsMarkup,
@@ -1494,10 +1517,13 @@
 // ---- groove-audio.js ----
 /*
  * Liquid Glass Cursors v5.0.0 — 共享多风格双通道音频引擎
- * 内置 3 套独立音频风格包 + 独立音量控制 + 本地上传/外链音源解码播放 + 录制音频流输出：
+ * 内置 6 套独立音频风格包（3 套合成 + 3 首实录曲）+ 独立音量控制 + 本地上传/外链音源解码播放 + 录制音频流输出：
  * 1. "groove"  : 128 BPM 清脆拨弦 / 毡槌钢琴律动 + 节拍重音机械打字（默认）
  * 2. "upstream": 104 BPM 上游原版 E 大调玻璃钢琴 + 3.2s 暖混响 + 原版机械打字
  * 3. "lofi"    :  96 BPM 深夜暖电钢 (Cmaj9->Am9->Fmaj9->G6/9) + 柔和木轴键音
+ * 4. "星云漫步":  157.9s 免版权氛围电音（The Cynic Project《Calm Ambient 1》，CC0）
+ * 5. "天际和鸣":  190.2s 免版权空灵和声（Vitalezzz《Celestial Harmony》，CC0）
+ * 6. "原野追逐": 126.96s 电影原声（用户提供）
  */
 (() => {
   "use strict";
@@ -1506,7 +1532,12 @@
   const PENTA = [0, 2, 4, 7, 9];
   const BASE_E4 = 64;
   const BASE_E2 = 40;
-  const VALID_PACKS = new Set(["groove", "upstream", "lofi"]);
+  const VALID_PACKS = new Set(["groove", "upstream", "lofi", "星云漫步", "天际和鸣", "原野追逐"]);
+  const TRACK_PACKS = Object.freeze({
+    "星云漫步": Object.freeze({ file: "assets/music/星云漫步.mp3", gain: 0.95, offset: 43, loopEnd: 154.09 }),
+    "天际和鸣": Object.freeze({ file: "assets/music/天际和鸣.mp3", gain: 0.5, offset: 10, loopEnd: 180 }),
+    "原野追逐": Object.freeze({ file: "assets/music/原野追逐.mp3", gain: 0.65, offset: 40, loopEnd: 120 }),
+  });
 
   const GROOVE_CHORDS = [
     { root: 40, notes: [64, 66, 68, 71, 76, 71] }, // Eadd9
@@ -1576,6 +1607,9 @@
       this._customMusicBuf = null;
       this._customTypingBuf = null;
       this._customMusicSrc = null;
+      this._trackBufs = new Map();
+      this._trackLoading = new Map();
+      this._trackSrc = null;
       this._loadedMusicUrl = "";
       this._loadedTypingUrl = "";
 
@@ -1692,6 +1726,7 @@
       }, 0);
       this.resume();
       this._refreshCustomBuffers();
+      this._preloadTracks();
       return true;
     }
 
@@ -1735,6 +1770,7 @@
       }
       this.resume();
       this._refreshCustomBuffers();
+      this._preloadTracks();
     }
 
     get blocked() {
@@ -1795,21 +1831,61 @@
       node.gain.setTargetAtTime(targetGain, t, 0.035);
     }
 
+    _restoreGains() {
+      if (!this.ctx) return;
+      const t = this.now();
+      if (this.out) {
+        this.out.gain.cancelScheduledValues(t);
+        this.out.gain.setTargetAtTime(0.9, t, 0.025);
+      }
+      if (this.bedBus) {
+        this.bedBus.gain.cancelScheduledValues(t);
+        this.bedBus.gain.setTargetAtTime(1.0, t, 0.03);
+      }
+    }
+
     setMusic(on) {
       this.musicOn = !!on;
+      if (!this.ctx) this.init();
       this._ramp(this.musicBus, this._musicTarget());
       if (this.musicOn) {
+        this._restoreGains();
         this.resume();
-        if (this.playingGroove && this._customMusicBuf && !this._customMusicSrc) this._startCustomMusic();
+        if (!this.playingGroove) {
+          this.start();
+          if (!this.playingGroove) {
+            clearTimeout(this._musicRetryT);
+            this._musicRetryT = setTimeout(() => {
+              if (this.musicOn && !this.playingGroove) this.start();
+            }, 120);
+          }
+        } else if (this._customMusicBuf && !this._customMusicSrc) {
+          this._startCustomMusic();
+        } else if (TRACK_PACKS[this.soundPack]) {
+          if (!this._trackSrc) this._startTrackMusic(this.soundPack);
+        } else if (this.soundPack !== "upstream" && !this._customMusicBuf && !this._schedTimer) {
+          this.grooveBase = this.now() + 0.02;
+          this.nextStep = 0;
+          this.scheduleUntil(this.now() + 2.0);
+          this._startScheduler();
+        }
       } else {
+        clearTimeout(this._musicRetryT);
+        this._stopScheduler();
+        this._stopTrackMusic();
         this._stopCustomMusic();
+        this.playingGroove = false;
       }
     }
 
     setTyping(on) {
       this.typingOn = !!on;
+      if (!this.ctx) this.init();
       this._ramp(this.sfxBus, this._sfxTarget());
-      if (this.typingOn) this.resume();
+      if (this.typingOn) {
+        this._restoreGains();
+        this.resume();
+      }
     }
 
     setVolumes(musicVol, typingVol) {
@@ -1820,17 +1896,40 @@
     }
 
     setSoundPack(pack) {
-      if (!VALID_PACKS.has(pack) || pack === this.soundPack) return;
+      if (!VALID_PACKS.has(pack)) return;
+      const changed = pack !== this.soundPack;
       this.soundPack = pack;
       this.bpm = this._packBpm(pack);
+      if (!this.ctx) this.init();
+      this.resume();
+      if (changed) {
+        this._stopTrackMusic();
+        this._stopCustomMusic();
+        this._renewMusicBus();
+      }
       if (this.verbWet && this.ctx) {
         this.verbWet.gain.setTargetAtTime(pack === "upstream" ? 0.45 : pack === "lofi" ? 0.34 : 0.22, this.now(), 0.05);
       }
+      if (this.musicOn) this._restoreGains();
       this._ramp(this.musicBus, this._musicTarget());
       this._ramp(this.sfxBus, this._sfxTarget());
-      if (this.playingGroove) {
+      if (this.musicOn && (changed || !this.playingGroove || (!TRACK_PACKS[pack] && !this._schedTimer && pack !== "upstream" && !this._customMusicBuf))) {
+        this.playingGroove = true;
         this._stopScheduler();
-        if (pack !== "upstream" && !this._customMusicBuf) {
+        if (TRACK_PACKS[pack]) {
+          this._startTrackMusic(pack);
+        } else if (this._customMusicBuf) {
+          if (!this._customMusicSrc) this._startCustomMusic();
+        } else if (pack === "upstream") {
+          const wasRunning = !!(this.ctx && this.ctx.state === "running");
+          this.intro();
+          if (!wasRunning) {
+            clearTimeout(this._musicRetryT);
+            this._musicRetryT = setTimeout(() => {
+              if (this.musicOn && this.playingGroove && this.soundPack === "upstream") this.intro();
+            }, 120);
+          }
+        } else {
           this.grooveBase = this.now() + 0.02;
           this.nextStep = 0;
           this.scheduleUntil(this.now() + 2.0);
@@ -1854,6 +1953,85 @@
       } catch (_) {
         return null;
       }
+    }
+
+    _trackUrl(id) {
+      const p = TRACK_PACKS[id] && TRACK_PACKS[id].file;
+      if (!p) return "";
+      try {
+        if (globalThis.chrome && chrome.runtime && typeof chrome.runtime.getURL === "function") return chrome.runtime.getURL(p);
+      } catch (_) {}
+      return p;
+    }
+
+    _loadTrackBuffer(id) {
+      if (this._trackBufs.has(id)) return Promise.resolve(this._trackBufs.get(id));
+      if (this._trackLoading.has(id)) return this._trackLoading.get(id);
+      const url = this._trackUrl(id);
+      if (!url || !this.ctx || typeof fetch !== "function") return Promise.resolve(null);
+      const p = this._decodeUrl(url)
+        .then((buf) => { if (buf) this._trackBufs.set(id, buf); return buf; })
+        .catch(() => null)
+        .finally(() => this._trackLoading.delete(id));
+      this._trackLoading.set(id, p);
+      return p;
+    }
+
+    _preloadTracks() {
+      if (!this.ctx || this.clockOverride != null) return;
+      for (const id of Object.keys(TRACK_PACKS)) this._loadTrackBuffer(id);
+    }
+
+    _startTrackMusic(id) {
+      this._stopTrackMusic();
+      if (!this.ctx || !this.musicBus) return;
+      const buf = this._trackBufs.get(id);
+      if (!buf) {
+        this._loadTrackBuffer(id).then((b) => {
+          if (b && this.soundPack === id && this.musicOn && this.playingGroove) this._startTrackMusic(id);
+        });
+        return;
+      }
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const spec = TRACK_PACKS[id] || {};
+        if (spec.loopEnd) src.loopEnd = Math.min(spec.loopEnd, buf.duration);
+        const off = Math.max(0, Math.min(spec.offset || 0, buf.duration));
+        if (off) src.loopStart = off;
+        const g = this.ctx.createGain();
+        const t = this.now();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(spec.gain || 0.8, t + 0.35);
+        src.connect(g); g.connect(this.musicBus); src.start(t, off);
+        this._trackSrc = { src, g, id };
+      } catch (_) {}
+    }
+
+    _stopTrackMusic() {
+      const cur = this._trackSrc;
+      if (!cur) return;
+      this._trackSrc = null;
+      try {
+        const t = this.now();
+        cur.g.gain.cancelScheduledValues(t);
+        cur.g.gain.setTargetAtTime(0.0001, t, 0.06);
+        cur.src.stop(t + 0.25);
+      } catch (_) {}
+    }
+
+    _renewMusicBus() {
+      if (!this.ctx || !this.master) return;
+      const old = this.musicBus;
+      try { if (old) old.disconnect(); } catch (_) {}
+      try { if (this.verbWet) this.verbWet.disconnect(); } catch (_) {}
+      const mb = this.ctx.createGain(); mb.gain.value = this._musicTarget();
+      const bed = this.ctx.createGain(); bed.gain.value = 1.0;
+      const drum = this.ctx.createGain(); drum.gain.value = 1.0;
+      bed.connect(mb); drum.connect(mb); mb.connect(this.master);
+      if (this.verbWet) this.verbWet.connect(mb);
+      this.musicBus = mb; this.bedBus = bed; this.drumBus = drum;
+      try { if (old) old.gain.value = 0; } catch (_) {}
     }
 
     _refreshCustomBuffers() {
@@ -1906,6 +2084,7 @@
     }
 
     _stopCustomMusic() {
+      this._stopTrackMusic();
       const cur = this._customMusicSrc;
       if (!cur) return;
       this._customMusicSrc = null;
@@ -2227,7 +2406,7 @@
     }
 
     scheduleUntil(untilTime) {
-      if (!this.playingGroove || !this.readyMusic() || this._customMusicBuf) return;
+      if (!this.playingGroove || !this.readyMusic() || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
       if (this.soundPack === "upstream") return;
       const maxHorizon = Math.max(untilTime, this.now());
       const barDur = this._stepDur() * 16;
@@ -2286,7 +2465,7 @@
 
     _startScheduler() {
       this._stopScheduler();
-      if (this.clockOverride != null || this.soundPack === "upstream" || this._customMusicBuf) return;
+      if (this.clockOverride != null || this.soundPack === "upstream" || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
       this._schedTimer = setInterval(() => {
         if (!this.playingGroove) return;
         this.scheduleUntil(this.now() + 2.0);
@@ -2302,6 +2481,11 @@
 
     intro() {
       if (!this.readyMusic()) return;
+      if (TRACK_PACKS[this.soundPack]) {
+        this.playingGroove = true;
+        this._startTrackMusic(this.soundPack);
+        return;
+      }
       if (this._customMusicBuf) {
         this.playingGroove = true;
         this._startCustomMusic();
@@ -2369,6 +2553,10 @@
       this.nextStep = 0;
       this.playingGroove = true;
 
+      if (TRACK_PACKS[this.soundPack]) {
+        this._startTrackMusic(this.soundPack);
+        return;
+      }
       if (this._customMusicBuf) {
         if (!this._customMusicSrc) this._startCustomMusic();
         return;
@@ -2391,7 +2579,7 @@
 
     place(kind, x, y, w, h, vw, vh, fs = 0) {
       if (kind === "text" || kind === "edit" || kind === "line") return;
-      if (!this.readyMusic() || this._customMusicBuf) return;
+      if (!this.readyMusic() || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
 
       const area = (w * h) / Math.max(1, vw * vh);
       const pan = this._pan(x, vw);
@@ -2635,6 +2823,21 @@
   ];
   const RULER = 22;
   const DEFAULT_DENSITY = { min: 4, max: 24, flock: 20, intro: 14 };
+  // 导入名显示策略：全角2/半角1 计宽；≤8 原字号，9–16 中字号，>16 截到16宽+…（title 放全名）
+  const PACK_LABEL_MAX_W = 16;
+  function packNameLabel(name) {
+    const s = String(name || "").replace(/\s+/g, " ").trim() || "未命名";
+    const cps = Array.from(s);
+    let out = "", w = 0;
+    for (const ch of cps) {
+      const cw = ch.codePointAt(0) > 0x2e7f ? 2 : 1;
+      if (w + cw > PACK_LABEL_MAX_W) break;
+      out += ch; w += cw;
+    }
+    const clipped = out !== s;
+    return { text: clipped ? out + "…" : s, cls: clipped ? "hm-nm-l" : (w <= 8 ? "hm-nm-s" : "hm-nm-m") };
+  }
+
   function getDensity(cfg) {
     const k = cfg && cfg.swarmDensity;
     let d = DEFAULT_DENSITY;
@@ -2646,12 +2849,13 @@
     const hasCustomMax = cfg && typeof cfg.cursorMax === "number" && !Number.isNaN(cfg.cursorMax);
     let min = clamp(Math.round(hasCustomMin ? cfg.cursorMin : d.min), 1, 120);
     let max = clamp(Math.round(hasCustomMax ? cfg.cursorMax : d.max), min, 120);
-    const userCustomizedBounds = (hasCustomMin && min !== 4) || (hasCustomMax && max !== 32);
+    if (k === "standard" && min === 4 && max === 32) { min = d.min; max = d.max; }
+    const userCustomizedBounds = (hasCustomMin && min !== 4) || (hasCustomMax && max !== 24);
     if (!userCustomizedBounds && typeof window !== "undefined" && window.innerWidth > 0 && window.innerWidth < 600) {
       min = Math.min(min, 4);
       max = Math.max(min, Math.min(max, 18));
     }
-    const flock = Math.min(max, 36);
+    const flock = Math.min(max, Math.max(min, 36));
     const intro = clamp(Math.round(min + (max - min) * 0.25), min, Math.min(max, 32));
     return { min, max, flock, intro };
   }
@@ -4212,7 +4416,7 @@
   const STYLE = `
 :host{
   all:initial;
-  --lg-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  --lg-font:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","HarmonyOS Sans SC","Source Han Sans SC","Noto Sans CJK SC","Segoe UI",system-ui,-apple-system,sans-serif;
   --lg-accent:#0A84FF;
   --lg-accent-soft:rgba(10,132,255,.16);
   --lg-accent-rim:rgba(10,132,255,.42);
@@ -4236,7 +4440,7 @@
   --lg-ruler-sel:rgba(10,132,255,.11);
   --lg-hud-bg:linear-gradient(180deg,rgba(255,255,255,.46) 0%,rgba(242,246,252,.28) 52%,rgba(255,255,255,.36) 100%);
   --lg-hud-fg:#1D1D1F;
-  --lg-hud-muted:rgba(29,29,31,.66);
+  --lg-hud-muted:rgba(29,29,31,.93);
   --lg-hud-rim:linear-gradient(135deg,rgba(255,255,255,.99) 0%,rgba(255,255,255,.26) 44%,rgba(255,255,255,.94) 100%);
   --lg-hud-shadow:0 22px 54px rgba(15,23,42,.16),0 2px 10px rgba(15,23,42,.08),inset 0 1.5px 3px rgba(255,255,255,.92),inset 0 -2px 6px rgba(15,23,42,.10);
   --lg-hud-sep:rgba(15,23,42,.12);
@@ -4249,7 +4453,7 @@
   --lg-ripple:rgba(255,255,255,.85);
   --lg-cur-shadow:drop-shadow(0 2px 4px rgba(15,23,42,.18)) drop-shadow(0 0 .5px rgba(15,23,42,.26));
 }
-.stage{position:absolute;inset:0;font-family:var(--lg-font)}
+.stage{position:absolute;inset:0;font-family:var(--lg-font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .stage[data-lg-theme="dark"]{
   --lg-accent:#409CFF;
   --lg-accent-soft:rgba(64,156,255,.20);
@@ -4274,7 +4478,7 @@
   --lg-ruler-sel:rgba(64,156,255,.18);
   --lg-hud-bg:linear-gradient(180deg,rgba(36,40,48,.42) 0%,rgba(18,20,26,.28) 54%,rgba(34,38,46,.36) 100%);
   --lg-hud-fg:#F5F5F7;
-  --lg-hud-muted:rgba(245,245,247,.70);
+  --lg-hud-muted:rgba(245,245,247,.93);
   --lg-hud-rim:linear-gradient(135deg,rgba(255,255,255,.82) 0%,rgba(255,255,255,.14) 48%,rgba(255,255,255,.56) 100%);
   --lg-hud-shadow:0 24px 60px rgba(0,0,0,.62),0 2px 12px rgba(0,0,0,.36),inset 0 1.5px 4px rgba(255,255,255,.46),inset 0 -2px 8px rgba(0,0,0,.52);
   --lg-hud-sep:rgba(255,255,255,.18);
@@ -4354,7 +4558,7 @@
 .intro-lens::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 65% 36% at 28% 16%,rgba(255,255,255,.42),transparent 72%);pointer-events:none}
 .intro img{display:block;width:48px;height:48px;object-fit:contain;border-radius:12px;filter:drop-shadow(0 2px 6px rgba(15,23,42,.12))}
 .intro .mono{width:46px;height:46px;border-radius:13px;background:var(--lg-hud-btn);color:var(--lg-hud-fg);font:600 22px/46px var(--lg-font);text-align:center}
-.hud{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:7px;padding:7px 8px 7px 14px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);color:var(--lg-hud-fg);border-radius:999px;overflow:hidden;clip-path:inset(0 round 999px);box-shadow:var(--lg-hud-shadow);font:500 12px/1 var(--lg-font);letter-spacing:-.01em;pointer-events:auto;transition:opacity .45s ease,transform .5s cubic-bezier(.2,.8,.2,1);white-space:nowrap;user-select:none;z-index:5}
+.hud{position:absolute;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:7px;padding:7px 8px 7px 14px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);color:var(--lg-hud-fg);border-radius:999px;overflow:hidden;clip-path:inset(0 round 999px);box-shadow:var(--lg-hud-shadow);font:600 13.5px/1.25 var(--lg-font);letter-spacing:.005em;pointer-events:auto;transition:opacity .45s ease,transform .5s cubic-bezier(.2,.8,.2,1);white-space:nowrap;user-select:none;z-index:5}
 .hud::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .hud::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 74% 34% at 50% 6%,rgba(255,255,255,.36),transparent 74%),radial-gradient(ellipse 64% 26% at 50% 94%,rgba(255,255,255,.16),transparent 76%);pointer-events:none}
 .hud.on{opacity:1;transform:translate(-50%,0)}
@@ -4362,12 +4566,12 @@
 .hud .dots:empty{display:none}
 .hud .dots i{display:block;flex:0 0 auto;width:10px;height:10px;margin-left:-3px;border-radius:50%;background:var(--lg-handle-bg);border:.75px solid var(--lg-handle-rim);box-shadow:0 1px 3px rgba(0,0,0,.16),inset 0 .5px .5px rgba(255,255,255,.95);transition:transform .3s ease,opacity .3s ease}
 .hud .dots i:first-child{margin-left:0}
-.hud .txt,.hud .status{display:flex;align-items:center;gap:7px;flex:0 0 auto;color:var(--lg-hud-muted);font-variant-numeric:tabular-nums}
-.hud .txt b{color:var(--lg-hud-fg);font-weight:600}
+.hud .txt,.hud .status{display:flex;align-items:center;gap:7px;flex:0 0 auto;color:var(--lg-hud-fg);font-weight:600;font-size:13.5px;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.hud .txt b{color:var(--lg-hud-fg);font-weight:800}
 .hud .sep{width:1px;height:11px;flex:0 0 auto;background:var(--lg-hud-sep)}
 .hud .bar{width:56px;height:3.5px;flex:0 0 auto;border-radius:999px;background:var(--lg-bar-track);overflow:hidden}
 .hud .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--lg-accent),rgba(120,190,255,.95));transition:width .35s ease}
-.hud button{all:unset;position:relative;flex:0 0 auto;cursor:pointer;padding:7px 12px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 12px/1 var(--lg-font);transition:background .18s ease,transform .14s cubic-bezier(.2,.8,.2,1),color .18s ease,box-shadow .18s ease}
+.hud button{all:unset;position:relative;flex:0 0 auto;cursor:pointer;padding:7px 12px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:600 12.5px/1 var(--lg-font);transition:background .18s ease,transform .14s cubic-bezier(.2,.8,.2,1),color .18s ease,box-shadow .18s ease}
 .hud button:hover{background:var(--lg-hud-btn-hover)}
 .hud button:active{transform:scale(.96)}
 .hud button.pri{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim),inset 0 1px 0 rgba(255,255,255,.55);font-weight:600}
@@ -4384,7 +4588,7 @@
 .stage[data-lg-theme="dark"] .hud button.rec-btn.recording{color:#fca5a5;background:rgba(239,68,68,.28)}
 .hud button.rec-btn.recording .rdot{border-radius:2px;animation:recpulse 1.1s ease-in-out infinite}
 @keyframes recpulse{50%{opacity:.4;transform:scale(.85)}}
-.hud button.rec-opt{padding:7px 10px;font-size:11.5px;color:var(--lg-hud-muted)}
+.hud button.rec-opt{padding:7px 10px;font-size:12.5px;color:var(--lg-hud-muted)}
 .hud button.rec-opt.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
 .hud-stage{pointer-events:none !important}
 @keyframes hudpulse{50%{box-shadow:inset 0 0 0 1px var(--lg-accent-rim),0 0 0 4px rgba(10,132,255,.18)}}
@@ -4394,57 +4598,71 @@
 .hud-unhide:hover{background:var(--lg-hud-btn-hover)}
 .hud-unhide.visible{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .hud button.more-btn{padding:7px 11px;font-weight:700;letter-spacing:.06em}
-.hud-menu{position:absolute;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(436px,calc(100vw - 24px));max-height:min(470px,68vh);overflow-y:auto;padding:14px 16px;border-radius:22px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);color:var(--lg-hud-fg);box-shadow:var(--lg-hud-shadow);font:500 12px/1.2 var(--lg-font);pointer-events:auto;z-index:6;display:flex;flex-direction:column;gap:11px;box-sizing:border-box}
+.hud-menu{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(436px,calc(100vw - 24px));max-height:min(640px,76vh);overflow-y:auto;padding:16px 18px;border-radius:22px;background:var(--lg-hud-bg);-webkit-backdrop-filter:blur(26px) saturate(195%);backdrop-filter:blur(26px) saturate(195%);color:var(--lg-hud-fg);box-shadow:var(--lg-hud-shadow);font:500 13px/1.5 var(--lg-font);pointer-events:auto;z-index:6;display:flex;flex-direction:column;gap:13px;box-sizing:border-box}
 .hud-menu[hidden]{display:none}
 .hud-menu::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--lg-hud-rim);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-.hm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
-.hm-lbl{font-size:11.5px;font-weight:600;color:var(--lg-hud-muted);white-space:nowrap}
-.hm-pills{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
-.hm-pills button{all:unset;cursor:pointer;padding:6px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 11.5px/1 var(--lg-font);transition:background .16s ease,color .16s ease,transform .12s ease;display:inline-flex;align-items:center;gap:5px}
+.hm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
+.hm-lbl{font-size:13px;font-weight:700;color:var(--lg-hud-muted);white-space:nowrap}
+.hm-pills{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.hm-pills button{all:unset;cursor:pointer;padding:6px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:600 12.5px/1.25 var(--lg-font);transition:background .16s ease,color .16s ease,transform .12s ease;display:inline-flex;align-items:center;gap:5px}
 .hm-pills button:hover{background:var(--lg-hud-btn-hover)}
 .hm-pills button:active{transform:scale(.96)}
 .hm-pills button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
-.hm-pills button.off{color:var(--lg-hud-muted);opacity:.6}
+.hm-pills button.off{color:var(--lg-hud-muted);opacity:.85}
+.hm-pack-row{flex-direction:column;align-items:stretch;gap:10px}
+.hm-pills[data-list="pack"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;justify-content:stretch}
+.hm-pills[data-list="pack"] button{justify-content:center;padding:7px 6px}
+.hm-pills [data-a="saved-sound"],.hm-pills [data-a="saved-skin"]{display:block;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-pills [data-a="saved-sound"].hm-nm-m,.hm-pills [data-a="saved-skin"].hm-nm-m{font-size:12.5px}
+.hm-pills [data-a="saved-sound"].hm-nm-l,.hm-pills [data-a="saved-skin"].hm-nm-l{font-size:12px;letter-spacing:-.01em}
+.hm-pills[data-list="cstyle"],.hm-pills[data-list="screen"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;justify-content:stretch}
+.hm-pills[data-list="cstyle"] button,.hm-pills[data-list="screen"] button{justify-content:center;padding:7px 6px}
+.hm-pills[data-list="pack"].has-extra,.hm-pills[data-list="cstyle"].has-extra{max-height:72px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;padding-right:2px}
+.hm-pills[data-list="pack"].has-extra::-webkit-scrollbar,.hm-pills[data-list="cstyle"].has-extra::-webkit-scrollbar{display:none}
+.hm-pills[data-list="pack"].has-extra::-webkit-scrollbar-thumb,.hm-pills[data-list="cstyle"].has-extra::-webkit-scrollbar-thumb{background:var(--lg-hud-btn-hover);border-radius:999px}
+.hm-pills[data-list="pack"].has-extra::-webkit-scrollbar-track,.hm-pills[data-list="cstyle"].has-extra::-webkit-scrollbar-track{background:transparent}
+.hud-menu{scrollbar-width:none;-ms-overflow-style:none}
+.hud-menu::-webkit-scrollbar{display:none}
+.hm-hide-link{all:unset;position:absolute;right:0;top:-1px;cursor:pointer;color:var(--lg-hud-muted);font:600 12.5px/1.4 var(--lg-font);padding:3px 6px;border-radius:999px;opacity:.9}
+.hm-hide-link:hover{color:var(--lg-hud-fg);background:var(--lg-hud-btn)}
 .hm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:999px;background:var(--lg-hud-btn);position:relative;z-index:1}
-.hm-tabs button{all:unset;cursor:pointer;text-align:center;padding:6px 10px;border-radius:999px;font:600 11.5px/1 var(--lg-font);color:var(--lg-hud-muted);transition:background .16s ease,color .16s ease}
+.hm-tabs button{all:unset;cursor:pointer;text-align:center;padding:6px 10px;border-radius:999px;font:700 13px/1.25 var(--lg-font);color:var(--lg-hud-muted);transition:background .16s ease,color .16s ease}
 .hm-tabs button.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim)}
-.hm-pane{display:flex;flex-direction:column;gap:11px;position:relative;z-index:1}
+.hm-pane{display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
 .hm-pane[hidden]{display:none}
-.hm-card{display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:15px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);position:relative;z-index:1}
-.hm-sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;width:100%;align-items:center}
+.hm-card{display:flex;flex-direction:column;gap:14px;padding:14px 16px;border-radius:15px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);position:relative;z-index:1}
+.hm-sliders{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;width:100%;align-items:center}
 .hm-sliders.hm-single{grid-template-columns:1fr}
-.hm-slider-lbl{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;font-size:11.5px;color:var(--lg-hud-muted)}
+.hm-slider-lbl{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;font-size:13px;font-weight:600;color:var(--lg-hud-muted)}
 .hm-sl-head{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
-.hm-sl-head b{color:var(--lg-hud-fg);font-variant-numeric:tabular-nums;font-weight:600;font-size:11.5px;min-width:34px;text-align:right;padding:1px 6px;border-radius:999px;background:var(--lg-hud-btn)}
+.hm-sl-head b{color:var(--lg-hud-fg);font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;min-width:34px;text-align:right;padding:1px 6px;border-radius:999px;background:var(--lg-hud-btn)}
 .hm-slider-lbl input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;margin:0;border-radius:999px;background:linear-gradient(90deg,var(--lg-accent) 0%,var(--lg-accent) var(--pct,50%),rgba(120,120,128,.24) var(--pct,50%),rgba(120,120,128,.24) 100%);outline:none;cursor:pointer;transition:filter .15s ease}
 .hm-slider-lbl input[type=range]:hover{filter:brightness(1.06)}
 .hm-slider-lbl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:1px solid rgba(15,23,42,.12);box-shadow:0 1.5px 5px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.95);cursor:pointer;transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .14s ease}
 .hm-slider-lbl input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.14);box-shadow:0 2px 7px rgba(10,132,255,.34),0 0 0 2px rgba(10,132,255,.18)}
 .hm-slider-lbl input[type=range]::-webkit-slider-thumb:active{transform:scale(1.04)}
-.hm-pack-note{font-size:11px;color:var(--lg-hud-muted);line-height:1.35;margin-top:-2px}
-.hm-saved-list{display:flex;flex-wrap:wrap;gap:6px;position:relative;z-index:1}
-.hm-saved-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px 4px 10px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:500 11px/1.1 var(--lg-font)}
+.hm-pack-note{font-size:12.5px;font-weight:600;color:var(--lg-hud-muted);line-height:1.35;margin-top:-2px}
+.hm-saved-groups{display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
+.hm-saved-group{display:flex;flex-direction:column;gap:6px;padding:8px 10px 9px;border-radius:13px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring)}
+.hm-saved-cap{font-size:12.5px;font-weight:700;color:var(--lg-hud-fg)}
+.hm-saved-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative;z-index:1;max-height:74px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;padding-right:2px}
+.hm-saved-list::-webkit-scrollbar{display:none}
+.hm-saved-chip{display:flex;align-items:center;gap:4px;width:100%;box-sizing:border-box;padding:4px 6px 4px 8px;border-radius:999px;background:var(--lg-hud-btn);box-shadow:var(--lg-hud-btn-ring);color:var(--lg-hud-fg);font:600 12.5px/1.2 var(--lg-font);max-width:100%;min-width:0}
 .hm-saved-chip.on{background:var(--lg-accent-soft);color:var(--lg-accent);box-shadow:inset 0 0 0 1px var(--lg-accent-rim);font-weight:600}
-.hm-saved-chip button{all:unset;cursor:pointer;display:inline-flex;align-items:center;padding:1px 2px;opacity:.72}
+.hm-saved-chip button{all:unset;cursor:pointer;display:inline-flex;align-items:center;padding:1px 2px;opacity:.9}
 .hm-saved-chip button:hover{opacity:1}
-.hm-saved-chip .hm-del{margin-left:2px;font-size:12px;line-height:1;opacity:.55}
+.hm-saved-chip .hm-del{margin-left:2px;font-size:13px;line-height:1;opacity:.85}
 .hm-saved-chip .hm-del:hover{opacity:1;color:#ef4444}
-.hm-exp{display:inline-block;margin-left:5px;padding:1.5px 6px;border-radius:999px;font-style:normal;font-size:10px;font-weight:600;line-height:1.2;background:rgba(245,158,11,.16);color:#d97706;border:1px solid rgba(245,158,11,.36);vertical-align:1px}
-.stage[data-lg-theme="dark"] .hm-exp{background:rgba(251,191,36,.18);color:#fbbf24;border-color:rgba(251,191,36,.38)}
-.explain-world{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;z-index:2147483000;pointer-events:none}
-.explain-world[hidden]{display:none}
-.explain-layer{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
-.explain-layer[hidden]{display:none}
-.ex-box{position:absolute;border-radius:5px;border:1px solid rgba(10,132,255,.72);background:rgba(10,132,255,.04);pointer-events:auto;box-sizing:border-box;transition:background .12s ease,border-color .12s ease}
-.ex-box:hover{background:rgba(10,132,255,.13);border-color:#0a84ff;z-index:30}
-.ex-tag{position:absolute;left:-1px;bottom:calc(100% + 1px);padding:1px 4.5px;border-radius:4px 4px 4px 0;background:rgba(10,132,255,.92);color:#fff;box-shadow:0 1px 4px rgba(10,132,255,.26);font:600 9px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;pointer-events:none;letter-spacing:-.01em}
-.ex-tag.ex-inside{bottom:auto;top:1px;left:1px;border-radius:3px}
+.hm-saved-chip button[data-a="saved-skin"],.hm-saved-chip button[data-a="saved-sound"]{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 @media (max-width:720px){
   .hud{bottom:max(12px,env(safe-area-inset-bottom,12px));gap:5px;padding:6px 8px 6px 11px;font-size:11.5px;max-width:calc(100vw - 16px)}
   .hud .bar,.hud .dots{display:none}
   .hud button{padding:7px 9px;font-size:11.5px}
   .hud .x{padding:7px 8px}
-  .hud-menu{bottom:calc(62px + env(safe-area-inset-bottom,12px));width:min(360px,calc(100vw - 16px));padding:10px 12px}
+  .hud-menu{bottom:calc(84px + env(safe-area-inset-bottom,12px));width:min(420px,calc(100vw - 16px));padding:12px 14px}
+  .hm-row{flex-direction:column;align-items:stretch;gap:6px}
+  .hm-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));width:100%;gap:5px;justify-content:stretch}
+  .hm-pills button{justify-content:center;padding:6px 6px}
 }
 `;
 
@@ -4594,7 +4812,7 @@
       const host = document.createElement("div");
       host.setAttribute("data-swarm-rebuild", "");
       host.style.cssText =
-        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483646 !important;display:block !important;pointer-events:auto !important;isolation:isolate !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
+        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483646 !important;display:block !important;pointer-events:none !important;isolation:isolate !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
       env.host = host;
       this.host = host;
       const root = host.attachShadow({ mode: "closed" });
@@ -4604,12 +4822,11 @@
 <div class="stage">
 <div class="bg"></div>
 <div class="layer under"></div>
-<div class="port"><div class="world"><div class="explain-world notranslate" translate="no" hidden></div></div></div>
+<div class="port"><div class="world"></div></div>
 <div class="layer over"></div>
 <div class="intro"></div>
 <div class="selections"></div>
 <canvas class="fx-canvas"></canvas>
-<div class="explain-layer notranslate" translate="no" hidden></div>
 <div class="badges"></div>
 <div class="rulers" style="display:none">
   <div class="ruler ruler-top"><canvas></canvas></div>
@@ -4634,22 +4851,15 @@
     <button data-a="tab" data-v="adv">高级功能</button>
   </div>
   <div class="hm-pane" data-pane="basic">
-    <div class="hm-row">
-      <span class="hm-lbl">重塑倍速</span>
-      <div class="hm-pills">
-        <button data-a="speed-set" data-v="0">0.2×</button>
-        <button data-a="speed-set" data-v="1" class="on">0.5×</button>
-        <button data-a="speed-set" data-v="2">1×</button>
-        <button data-a="speed-set" data-v="3">2×</button>
-        <button data-a="speed-set" data-v="4">3×</button>
-      </div>
-    </div>
-    <div class="hm-row">
+    <div class="hm-row hm-pack-row">
       <span class="hm-lbl">音频风格</span>
       <div class="hm-pills" data-list="pack">
         <button data-a="pack" data-v="groove">动感律动</button>
         <button data-a="pack" data-v="upstream">原版空灵</button>
-        <button data-a="pack" data-v="lofi">Lo-Fi 夜晚</button>
+        <button data-a="pack" data-v="lofi">深夜暖琴</button>
+        <button data-a="pack" data-v="星云漫步">星云漫步</button>
+        <button data-a="pack" data-v="天际和鸣">天际和鸣</button>
+        <button data-a="pack" data-v="原野追逐">原野追逐</button>
       </div>
     </div>
     <div class="hm-row">
@@ -4665,11 +4875,12 @@
         <label class="hm-slider-lbl"><span class="hm-sl-head"><span>打字音量</span><b data-a="tvol-val">95%</b></span><input type="range" min="0" max="100" step="1" data-a="tvol" value="95" /></label>
       </div>
       <div class="hm-sliders">
-        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最少游标</span><b data-a="cmin-val">4</b></span><input type="range" min="1" max="60" step="1" data-a="cmin" value="4" /></label>
-        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最多游标</span><b data-a="cmax-val">32</b></span><input type="range" min="1" max="120" step="1" data-a="cmax" value="32" /></label>
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最少游标</span><b data-a="cmin-val">4</b></span><input type="range" min="1" max="120" step="1" data-a="cmin" value="4" /></label>
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>最多游标</span><b data-a="cmax-val">24</b></span><input type="range" min="1" max="120" step="1" data-a="cmax" value="24" /></label>
       </div>
-      <div class="hm-sliders hm-single">
+      <div class="hm-sliders">
         <label class="hm-slider-lbl"><span class="hm-sl-head"><span>光标大小</span><b data-a="cscale-val">1.2×</b></span><input type="range" min="70" max="200" step="5" data-a="cscale" value="120" /></label>
+        <label class="hm-slider-lbl"><span class="hm-sl-head"><span>重塑倍速</span><b data-a="speed-val">0.5×</b></span><input type="range" min="0.1" max="5" step="0.01" data-a="speed" value="0.5" /></label>
       </div>
     </div>
     <div class="hm-row">
@@ -4677,7 +4888,7 @@
       <div class="hm-pills" data-list="cstyle">
         <button data-a="cstyle" data-v="crystal">水晶</button>
         <button data-a="cstyle" data-v="classic-glass">黑曜</button>
-        <button data-a="cstyle" data-v="vision">光环</button>
+        <button data-a="cstyle" data-v="vision">圆环</button>
         <button data-a="cstyle" data-v="sky-glass">冰蓝</button>
         <button data-a="cstyle" data-v="rainbow">炫彩</button>
         <button data-a="cstyle" data-v="gold-glass">流金</button>
@@ -4685,22 +4896,18 @@
     </div>
     <div class="hm-row">
       <span class="hm-lbl">画面与录屏</span>
-      <div class="hm-pills">
+      <button data-a="hide" class="hm-hide-link" title="隐藏控制栏 (H)">隐藏栏</button>
+      <div class="hm-pills" data-list="screen">
         <button data-a="ripples" class="on" title="点击与元素落位时显示圆形液态玻璃波纹">点击波纹</button>
+        <button data-a="pen-cursor" class="on" title="绘制线条/路径时显示钢笔光标图标">钢笔</button>
+        <button data-a="cross-cursor" class="on" title="框选/测距时显示十字准星光标图标">准星</button>
         <button data-a="skip-intro" title="跳过开场围绕网站图标旋转动画，直接建站">跳过开场</button>
         <button data-a="rec-scroll" class="on" title="录屏时自动向下滚动直至整页重构完成并自动结束录制">录屏滚动</button>
         <button data-a="rec-hud" class="rec-opt">成片无栏</button>
-        <button data-a="hide" title="隐藏控制栏 (H)">隐藏栏</button>
       </div>
     </div>
   </div>
   <div class="hm-pane" data-pane="adv" hidden>
-    <div class="hm-row">
-      <span class="hm-lbl">结构讲解<em class="hm-exp">实验性功能</em></span>
-      <div class="hm-pills">
-        <button data-a="explain" title="实验性功能：显示整页真实 HTML 标签结构">结构讲解模式</button>
-      </div>
-    </div>
     <div class="hm-row">
       <span class="hm-lbl">皮肤/音效包</span>
       <div class="hm-pills">
@@ -4710,7 +4917,7 @@
       </div>
       <input type="file" data-a="pack-file" accept=".json,.svg,application/json,image/svg+xml" hidden />
     </div>
-    <div class="hm-saved-list" data-a="saved-packs"></div>
+    <div class="hm-saved-groups" data-a="saved-packs"></div>
     <div class="hm-pack-note" data-a="pack-status">导入的 SVG 光标皮肤与 JSON 音效包会自动持久化保存在本地数据中</div>
   </div>
 </div>
@@ -4721,7 +4928,6 @@
   <button data-a="tour" title="重塑时自动向下滚动页面">滚动</button>
   <button data-a="replay" title="立即重新开始液态玻璃重塑">重构</button>
   <button data-a="rec" class="rec-btn" title="开始/停止录制高清视频 (R)"><i class="rdot"></i><span>录制</span></button>
-  <button data-a="explain" hidden title="一键显示整页真实 HTML 标签结构">结构讲解</button>
   <button data-a="live" class="pri" hidden title="平滑恢复为真实可交互网页">返回页面</button>
   <button data-a="more" class="more-btn" title="展开音效、光标外形、倍速与高级设置">⋯</button>
   <button data-a="close" class="x" title="退出 (Esc)">✕</button>
@@ -4742,8 +4948,6 @@
       this.selections = $(".selections");
       this.fxCanvas = $(".fx-canvas");
       this.fxCtx = this.fxCanvas.getContext("2d");
-      this.explainLayer = $(".explain-layer");
-      this.explainWorld = $(".explain-world");
       this.badges = $(".badges");
       this.rulers = $(".rulers");
       this._rulerTop = $(".ruler-top");
@@ -6032,11 +6236,9 @@
       const cy = c.sticky ? c.y + this.viewTop : c.y;
       for (const t of list) {
         const y = this.taskY(t);
-        const u = y >= top && y <= bot ? 0 : y < top ? 1 : 2;
-        // 长文本/大块任务优先尽早分配，避免留到收尾阶段拖慢整体同步完成
-        const textLen = t.item && t.item.text ? Math.min(260, t.item.text.length) : 0;
-        const longJobBias = u === 0 ? textLen * 1800 : 0;
-        const s = u * 1e6 + (u === 1 ? top - y : y) * 0.6 + Math.abs(y - cy) * 0.4 - (t.spec.type === "guide" ? 5e5 : 0) - longJobBias;
+        // 进度统一：不再让当前视口优先——全页可做任务按稳定哈希混排，跨分带同时推进、同一时间收尾
+        const h = (t.id * 2654435761) >>> 0;
+        const s = (h % 4096) + Math.abs(y - cy) * 0.02 - (t.spec.type === "guide" ? 5e5 : 0);
         if (s < bestS) {
           bestS = s;
           best = t;
@@ -6122,7 +6324,7 @@
         return;
       }
 
-      if (this.backlog() === 0 && this.cursors.every((c) => !c.task)) {
+      if (!this.tour && this.backlog() === 0 && this.cursors.every((c) => !c.task)) {
         if (!this.mouse) {
           // 建站已完成（包括当前视口所有元素重塑完毕）且页面上没有用户鼠标：全部游标飞向右下角彻底消失
           for (const c of [...this.cursors]) {
@@ -6178,7 +6380,7 @@
           this.spawnCooldown = 0.025;
         }
         const activeOrbit = this.cursors.filter((c) => !c.leaving);
-        if (activeOrbit.length) this.follow(dt, activeOrbit);
+        if (activeOrbit.length) this.ringFollow(dt, activeOrbit);
         return;
       }
 
@@ -6205,10 +6407,13 @@
       const want = workDemand === 0 ? 0 : clamp(Math.min(workDemand, den.max), Math.min(den.min, workDemand), den.max);
       const active = this.cursors.filter((c) => !c.leaving).length;
       if (active > this.peakActive) this.peakActive = active;
-      if (avail.length > 0 && active < want && avail.length > active - busy && this.spawnCooldown <= 0) {
-        const left = Math.random() < 0.5;
-        const p = this.fromViewport(left ? vp.ox - 40 : vp.ox + vp.vw + 40, vp.oy + rand(0.2, 0.8) * vp.vh);
-        this.cursors.push(this.makeCursor(p.x, p.y));
+      if (active < want && this.spawnCooldown <= 0) {
+        const need = want - active;
+        for (let k = 0; k < need; k++) {
+          const left = Math.random() < 0.5;
+          const p = this.fromViewport(left ? vp.ox - 40 : vp.ox + vp.vw + 40, vp.oy + rand(0.2, 0.8) * vp.vh);
+          this.cursors.push(this.makeCursor(p.x, p.y));
+        }
         this.spawnCooldown = 0.025;
       }
 
@@ -6246,7 +6451,7 @@
         if (!c.task) {
           c.idleFor += dt;
           // 杜绝闲置游标在页面上乱逛：没有可分配元素超过 0.25s 直接飞往右下角退出
-          if (!c.leaving && c.idleFor > 0.25) {
+          if (!c.leaving && c.idleFor > 0.06) {
             c.leaving = true;
             c.gen = this.leave(c, true);
           }
@@ -6350,7 +6555,52 @@
         this.spawnCooldown = 0.025;
       }
       const activeOrbit = this.cursors.filter((c) => !c.leaving);
-      if (activeOrbit.length) this.follow(dt, activeOrbit);
+      if (activeOrbit.length) this.ringFollow(dt, activeOrbit);
+    }
+
+    // 重构完成后围鼠标的圆环：不再瞬间精确等分——从各自入场角度 ease 到 2π/n 槽位（5s 渐变），
+    // 叠加呼吸/摆动/调速 → 有律动、慢慢变均匀，不是死板几何圆。
+    ringFollow(dt, list) {
+      const n = list.length;
+      if (!n) return;
+      const o = this.flockTarget();
+      const t = this.time;
+      if (this._ringStart == null) {
+        this._ringStart = t;
+        for (const c of list) if (c._ringA0 == null) c._ringA0 = Math.atan2(c.y - o.y, c.x - o.x);
+      }
+      const age = t - this._ringStart;
+      const p = Math.min(1, Math.max(0, age / 5.0));
+      const ease = p * p * (3 - 2 * p);
+      const order = list.slice().sort((u, v) => (u.id || 0) - (v.id || 0));
+      const slot = new Map();
+      for (let i = 0; i < n; i++) slot.set(order[i], i);
+      const rot = t * 0.55 + 0.45 * Math.sin(t * 0.27); // 转速有起伏（律动）
+      const R = 165 * (1 + 0.09 * Math.sin(t * 0.8) + 0.035 * Math.sin(t * 1.9 + 0.7));
+      for (const c of list) {
+        const i = slot.get(c);
+        const slotTh = rot + (i / n) * Math.PI * 2;
+        let d = slotTh - (c._ringA0 ?? 0);
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        const wob = (0.10 * Math.sin(t * 0.9 + (c.id || 0) * 1.7) + 0.05 * Math.sin(t * 1.7 + (c.id || 0) * 0.6)) * (0.4 + 0.6 * ease);
+        const th = (c._ringA0 ?? 0) + d * ease + wob;
+        const rr = R + 20 * Math.sin(t * 1.25 + (c.id || 0) * 0.9) + (c.orbit - 120) * 0.22;
+        const tx = o.x + Math.cos(th) * rr;
+        const ty = o.y + Math.sin(th) * rr;
+        const tvx = -Math.sin(th) * rr * 0.55;
+        const tvy = Math.cos(th) * rr * 0.55;
+        c.vx += ((tx - c.x) * 16 + (tvx - c.vx) * 5) * dt;
+        c.vy += ((ty - c.y) * 16 + (tvy - c.vy) * 5) * dt;
+        const sp = Math.hypot(c.vx, c.vy), mx = Math.max(c.speed * 2.5, 1600);
+        if (sp > mx) { c.vx *= mx / sp; c.vy *= mx / sp; }
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        if (sp > 30) {
+          const da = ((((Math.atan2(c.vy, c.vx) * 180) / Math.PI + 128 - c.angle + 540) % 360) + 360) % 360 - 180;
+          c.angle += da * Math.min(1, dt * 8);
+          c.press = Math.max(0, c.press - dt * 6);
+        }
+      }
     }
 
     // Boids 群体动力学：优先调用 Rust/WASM 线性内存步进（120+ 游标零 GC 分配）
@@ -6572,7 +6822,7 @@
             return this.fromViewport(vp.ox + vp.vw + ox, vp.oy + vp.vh + oy);
           },
           {
-            speed: 1.05,
+            speed: 1.8,
             onStep: () => {
               const dx = c.x - prev.x;
               const dy = c.y - prev.y;
@@ -6635,7 +6885,7 @@
     }
 
     *drawBox(c, it, isImg) {
-      c.shape = "cross";
+      c.shape = this.view && this.view.glassConfig && this.view.glassConfig.showCrossCursor === false ? "arrow" : "cross";
       yield* this.moveTo(c, { x: it.x, y: it.y });
       c.press = 1;
       if (this.view) {
@@ -6692,7 +6942,7 @@
     }
 
     *drawLine(c, it) {
-      c.shape = "pen-add";
+      c.shape = this.view && this.view.glassConfig && this.view.glassConfig.showPenCursor === false ? "arrow" : "pen-add";
       yield* this.moveTo(c, it.pts[0]);
       yield* this.click(c);
       it.vis = true;
@@ -6701,7 +6951,7 @@
       it.owner = c;
       bump(it);
       this.editLines.add(it);
-      c.shape = "pen";
+      c.shape = this.view && this.view.glassConfig && this.view.glassConfig.showPenCursor === false ? "arrow" : "pen";
       for (let i = 1; i < it.pts.length; i++) {
         yield* this.moveTo(c, it.pts[i], { bend: rand(-0.03, 0.03) });
         yield* this.click(c);
@@ -7054,6 +7304,8 @@
       this._port = null;
       this._offscreenActive = false;
       this._offscreenBlocked = false;
+      this._closedForGood = false;
+      this._reconnectT = null;
     }
 
     init() {
@@ -7074,6 +7326,7 @@
           port.onDisconnect.addListener(() => {
             this._port = null;
             this._offscreenActive = false;
+            if (!this._closedForGood) this._scheduleReconnect();
           });
           port.postMessage({
             cmd: "init",
@@ -7106,6 +7359,28 @@
         customTypingUrl: this.customTypingUrl,
       });
       return this.engine.init();
+    }
+
+    _scheduleReconnect() {
+      if (this._reconnectT) return;
+      this._reconnectT = setTimeout(() => {
+        this._reconnectT = null;
+        if (this._closedForGood || this._port) return;
+        try {
+          if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+            const pr = chrome.runtime.sendMessage({ type: "swarm:ensure-audio" });
+            if (pr && typeof pr.then === "function") {
+              pr.then(() => {
+                if (this._closedForGood || this._port) return;
+                this.init();
+                this.resume();
+                if (this.musicOn) this.setMusic(true);
+                if (this.typingOn) this.setTyping(true);
+              }).catch(() => {});
+            } else this.init();
+          } else this.init();
+        } catch (_) {}
+      }, 60);
     }
 
     enterRecordAudio() {
@@ -7185,6 +7460,8 @@
 
     setSoundPack(pack) {
       this.soundPack = pack || "groove";
+      // 切到内置风格时清掉自定义音源缓冲：否则旧的 _customMusicBuf 会被所有风格误用（导入音效包 bug）
+      if (this.soundPack !== "custom") this.setCustomAudio({ customMusicUrl: "", customTypingUrl: "" });
       if (this._recMode && this._recEngine && typeof this._recEngine.setSoundPack === "function") {
         this._recEngine.setSoundPack(this.soundPack);
         return;
@@ -7385,6 +7662,8 @@
     }
 
     close(after = 0) {
+      this._closedForGood = true;
+      if (this._reconnectT) { clearTimeout(this._reconnectT); this._reconnectT = null; }
       const fade = Math.max(0.05, after);
       this.exitRecordAudio(false, false);
       if (this._port) {
@@ -7416,8 +7695,7 @@
       this.tour = false;
       this.tourV = 0;
       this.tourAcc = 0;
-      this.speeds = [0.2, 0.5, 1, 2, 3];
-      this.speedIx = 1; // 默认 0.5× 舒展清晰建站速度
+      this.speed = clamp(Number(speedMemory) || 0.5, 0.1, 5); // 默认 0.5×；跨「重构」沿用用户上次选择
       this.complete = false;
       this.timing = {};
       this.hudHidden = false;
@@ -7426,7 +7704,6 @@
       this.freePlay = false;
       this.menuOpen = false;
       this.menuTab = "basic";
-      this.explainOn = false;
       this.recordShowHud = !!(window.__swarmGlassConfig && window.__swarmGlassConfig.recordShowHud);
       this.recordAutoScroll = window.__swarmGlassConfig ? window.__swarmGlassConfig.recordAutoScroll !== false : true;
     }
@@ -7441,113 +7718,12 @@
       });
     }
 
-    toggleExplain(force) {
-      this.explainOn = typeof force === "boolean" ? force : !this.explainOn;
-      this.renderExplainOverlay();
-      this.renderMenuUI();
-    }
-
-    renderExplainOverlay() {
-      const layer = this.view && this.view.explainLayer;
-      const worldLayer = this.view && this.view.explainWorld;
-      if (!layer && !worldLayer) return;
-      if (layer) layer.hidden = !this.explainOn;
-      if (worldLayer) worldLayer.hidden = !this.explainOn;
-      if (!this.explainOn || !this.model || !this.engine) {
-        if (layer) layer.textContent = "";
-        if (worldLayer) worldLayer.textContent = "";
-        return;
-      }
-      const W = this.view.W || window.innerWidth || 1280;
-      const H = this.view.H || window.innerHeight || 800;
-      const PRIORITY = {
-        button: 12, a: 11, input: 11, select: 11, textarea: 11,
-        h1: 11, h2: 10, h3: 9, h4: 8, header: 10, nav: 10,
-        img: 9, canvas: 10, video: 10, form: 8,
-        table: 8, th: 7, td: 6, p: 7, li: 6, section: 6, article: 6, footer: 8, svg: 5, span: 3, div: 2,
-      };
-      const INTERACTIVE = new Set(["button", "a", "input", "select", "textarea"]);
-      const LOW_INNER = new Set(["span", "div", "svg", "i", "b", "strong", "em", "small"]);
-      // 补充扫描真实 DOM 中的可见交互按钮与链接（覆盖纯图标按钮，避免遗漏）
-      const domSupp = [];
-      try {
-        const g = this.env.geom();
-        const nodes = document.querySelectorAll('button, a, [role="button"], input:not([type="hidden"]), select');
-        for (let i = 0; i < nodes.length && i < 600; i++) {
-          const el = nodes[i];
-          if (this.view.host && (this.view.host.contains(el) || (this.view.hudHost && this.view.hudHost.contains(el)))) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width < 16 || r.height < 14 || r.width > W * 0.92 || r.height > H * 0.8) continue;
-          const st = getComputedStyle(el);
-          if (st.visibility === "hidden" || st.display === "none" || parseFloat(st.opacity) < 0.05) continue;
-          const isFixed = st.position === "fixed";
-          const x = isFixed ? r.left : r.left - g.ox + g.sx;
-          const y = isFixed ? r.top : r.top - g.oy + g.sy;
-          domSupp.push({
-            layer: isFixed ? "over" : "world",
-            x, y, w: r.width, h: r.height,
-            meta: { tag: el.localName || "button", w: Math.round(r.width), h: Math.round(r.height), font: "", fs: Math.round(parseFloat(st.fontSize) || 13) },
-          });
-        }
-      } catch (_) {}
-
-      const allItems = [...domSupp, ...this.model.items];
-      const buildLayer = (container, isWorld) => {
-        if (!container) return;
-        const cands = [];
-        for (const it of allItems) {
-          if (!it.meta || !it.meta.tag) continue;
-          if (isWorld ? it.layer !== "world" : it.layer === "world") continue;
-          const x = it.x;
-          const y = it.y;
-          const w = it.w;
-          const h = it.h;
-          if (w < 16 || h < 14) continue;
-          if (w > W * 0.94 && h > H * 0.84) continue;
-          const tag = it.meta.tag;
-          const prio = (PRIORITY[tag] || 4) * 1000 + Math.min(400, Math.sqrt(w * h));
-          cands.push({ x, y, w, h, meta: it.meta, prio });
-        }
-        cands.sort((a, b) => b.prio - a.prio);
-        const picked = [];
-        const maxCount = isWorld ? 260 : 48;
-        for (const c of cands) {
-          if (picked.length >= maxCount) break;
-          const tag = c.meta.tag;
-          // 剔除完全嵌套在已有 <button>/<a> 内部的冗余 <span>/<div>/<svg>，杜绝按钮内部标签重叠溢出
-          if (LOW_INNER.has(tag)) {
-            const insideBtn = picked.some(
-              (p) => INTERACTIVE.has(p.meta.tag) && c.x >= p.x - 3 && c.y >= p.y - 3 && c.x + c.w <= p.x + p.w + 3 && c.y + c.h <= p.y + p.h + 3
-            );
-            if (insideBtn) continue;
-          }
-          const dxMin = INTERACTIVE.has(tag) ? 16 : 36;
-          const dyMin = INTERACTIVE.has(tag) ? 14 : 18;
-          const overlap = picked.some((p) => Math.abs(p.x - c.x) < dxMin && Math.abs(p.y - c.y) < dyMin);
-          if (overlap) continue;
-          picked.push(c);
-        }
-        const frag = document.createDocumentFragment();
-        for (const p of picked) {
-          const box = document.createElement("div");
-          box.className = "ex-box";
-          box.style.left = `${Math.round(p.x)}px`;
-          box.style.top = `${Math.round(p.y)}px`;
-          box.style.width = `${Math.round(p.w)}px`;
-          box.style.height = `${Math.round(p.h)}px`;
-          const tagEl = document.createElement("span");
-          tagEl.className = "ex-tag" + (p.y < 16 ? " ex-inside" : "");
-          const m = p.meta;
-          tagEl.textContent = `<${m.tag}>`;
-          box.title = `<${m.tag}>  ${m.w} × ${m.h} px${m.font ? ` · ${m.fs}px ${m.font}` : ""}`;
-          box.appendChild(tagEl);
-          frag.appendChild(box);
-        }
-        container.textContent = "";
-        container.appendChild(frag);
-      };
-      buildLayer(worldLayer, true);
-      buildLayer(layer, false);
+    resumeAudioSession() {
+      if (!this.sfx) return;
+      this.sfx.resume();
+      this.sfx.setVolumes(this.sfx.musicVol, this.sfx.typingVol);
+      if (this.sfx.musicOn) this.sfx.setMusic(true);
+      if (this.sfx.typingOn) this.sfx.setTyping(true);
     }
 
     applyCustomPackText(rawText, filename = "") {
@@ -7575,7 +7751,7 @@
         patch.cursorStyle = "custom";
         savedLabels.push(`皮肤「${parsed.name}」`);
       }
-      if (parsed.audio) {
+      if (parsed.audio && (parsed.audio.musicUrl || parsed.audio.typingUrl)) {
         const idx = sounds.findIndex((p) => p.name === parsed.name);
         const id = idx >= 0 ? sounds[idx].id : `snd_${Date.now().toString(36)}`;
         const entry = {
@@ -7701,6 +7877,7 @@
         this.view.hudMenu.hidden = !this.menuOpen;
         const mb = this.view.hud.querySelector('[data-a="more"]');
         if (mb) mb.classList.toggle("on", this.menuOpen);
+        if (this.menuOpen) this.renderMenuUI();
       }
     }
 
@@ -7708,9 +7885,6 @@
       const hr = this.view && (this.view.hudRoot || this.view.root);
       if (!hr) return;
       const cfg = (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {};
-      hr.querySelectorAll('[data-a="speed-set"]').forEach((b) => {
-        b.classList.toggle("on", Number(b.dataset.v) === this.speedIx);
-      });
       const pack = (this.sfx && this.sfx.soundPack) || cfg.soundPack || "groove";
       const packList = hr.querySelector('[data-list="pack"]');
       if (packList) {
@@ -7720,10 +7894,13 @@
           const btn = document.createElement("button");
           btn.dataset.a = "saved-sound";
           btn.dataset.id = sp.id;
-          btn.textContent = sp.name;
+          { const pl = packNameLabel(sp.name); btn.textContent = pl.text; btn.classList.add(pl.cls); btn.title = sp.name + "（点击启用）"; btn.setAttribute("aria-label", sp.name); }
           btn.classList.toggle("on", pack === "custom" && cfg.activeSoundPackId === sp.id);
           packList.appendChild(btn);
         }
+        packList.classList.toggle("has-extra", savedSounds.length > 0);
+        const curSaved = packList.querySelector('[data-a="saved-sound"].on');
+        if (curSaved) curSaved.scrollIntoView({ block: "nearest" });
       }
       hr.querySelectorAll('[data-a="pack"]').forEach((b) => {
         b.classList.toggle("on", b.dataset.v === pack);
@@ -7737,10 +7914,13 @@
           const btn = document.createElement("button");
           btn.dataset.a = "saved-skin";
           btn.dataset.id = sk.id;
-          btn.textContent = sk.name;
+          { const pl = packNameLabel(sk.name); btn.textContent = pl.text; btn.classList.add(pl.cls); btn.title = sk.name + "（点击启用）"; btn.setAttribute("aria-label", sk.name); }
           btn.classList.toggle("on", cs === "custom" && cfg.activeSkinId === sk.id);
           csList.appendChild(btn);
         }
+        csList.classList.toggle("has-extra", savedSkins.length > 0);
+        const curSkin = csList.querySelector('[data-a="saved-skin"].on');
+        if (curSkin) curSkin.scrollIntoView({ block: "nearest" });
       }
       hr.querySelectorAll('[data-a="cstyle"]').forEach((b) => {
         b.classList.toggle("on", b.dataset.v === cs);
@@ -7753,6 +7933,10 @@
         const pct = mx > mn ? ((Number(val) - mn) / (mx - mn)) * 100 : 0;
         el.style.setProperty("--pct", `${clamp(pct, 0, 100).toFixed(1)}%`);
       };
+      const spEl = hr.querySelector('[data-a="speed"]');
+      setSlider(spEl, this.speed);
+      const spVal = hr.querySelector('[data-a="speed-val"]');
+      if (spVal) spVal.textContent = String(Math.round(this.speed * 100) / 100) + "×";
       const mv = hr.querySelector('[data-a="mvol"]');
       const mvVal = hr.querySelector('[data-a="mvol-val"]');
       const mvPct = Math.round(((this.sfx ? this.sfx.musicVol : 0.85) || 0) * 100);
@@ -7768,7 +7952,7 @@
       const cminVal = hr.querySelector('[data-a="cmin-val"]');
       const cmaxEl = hr.querySelector('[data-a="cmax"]');
       const cmaxVal = hr.querySelector('[data-a="cmax-val"]');
-      setSlider(cminEl, Math.min(60, den.min));
+      setSlider(cminEl, Math.min(120, den.min));
       if (cminVal) cminVal.textContent = String(den.min);
       setSlider(cmaxEl, Math.min(120, den.max));
       if (cmaxVal) cmaxVal.textContent = String(den.max);
@@ -7779,24 +7963,36 @@
       if (cscaleVal) cscaleVal.textContent = `${csVal.toFixed(2).replace(/\.?0+$/, "")}×`;
       const ripBtn = hr.querySelector('[data-a="ripples"]');
       if (ripBtn) ripBtn.classList.toggle("on", cfg.ripples !== false);
+      const penBtn = hr.querySelector('[data-a="pen-cursor"]');
+      if (penBtn) penBtn.classList.toggle("on", cfg.showPenCursor !== false);
+      const crossBtn = hr.querySelector('[data-a="cross-cursor"]');
+      if (crossBtn) crossBtn.classList.toggle("on", cfg.showCrossCursor !== false);
       const siBtn = hr.querySelector('[data-a="skip-intro"]');
       if (siBtn) siBtn.classList.toggle("on", !!cfg.skipIntro);
       const rsBtn = hr.querySelector('[data-a="rec-scroll"]');
       if (rsBtn) rsBtn.classList.toggle("on", !!this.recordAutoScroll);
-      hr.querySelectorAll('[data-a="explain"]').forEach((b) => b.classList.toggle("on", !!this.explainOn));
       const savedWrap = hr.querySelector('[data-a="saved-packs"]');
       const note = hr.querySelector('[data-a="pack-status"]');
       const savedSkins = Array.isArray(cfg.savedSkins) ? cfg.savedSkins : [];
       const savedSounds = Array.isArray(cfg.savedSoundPacks) ? cfg.savedSoundPacks : [];
       if (savedWrap) {
         savedWrap.textContent = "";
-        for (const sk of savedSkins) {
+        const addGroup = (label, items, mk) => {
+          if (!items.length) return;
+          const g = document.createElement("div"); g.className = "hm-saved-group";
+          const cap = document.createElement("div"); cap.className = "hm-saved-cap";
+          cap.textContent = label + "（" + items.length + "）";
+          const list = document.createElement("div"); list.className = "hm-saved-list";
+          for (const it of items) list.appendChild(mk(it));
+          g.append(cap, list); savedWrap.appendChild(g);
+        };
+        addGroup("已存皮肤", savedSkins, (sk) => {
           const chip = document.createElement("span");
           chip.className = "hm-saved-chip" + (cs === "custom" && cfg.activeSkinId === sk.id ? " on" : "");
           const sel = document.createElement("button");
           sel.dataset.a = "saved-skin";
           sel.dataset.id = sk.id;
-          sel.textContent = `皮肤 · ${sk.name}`;
+          { const pl = packNameLabel(sk.name); sel.textContent = `皮肤 · ${pl.text}`; sel.title = sk.name; }
           const del = document.createElement("button");
           del.className = "hm-del";
           del.dataset.a = "del-skin";
@@ -7804,15 +8000,15 @@
           del.title = "删除此已保存皮肤";
           del.textContent = "×";
           chip.append(sel, del);
-          savedWrap.appendChild(chip);
-        }
-        for (const sp of savedSounds) {
+          return chip;
+        });
+        addGroup("已存音效包", savedSounds, (sp) => {
           const chip = document.createElement("span");
           chip.className = "hm-saved-chip" + (pack === "custom" && cfg.activeSoundPackId === sp.id ? " on" : "");
           const sel = document.createElement("button");
           sel.dataset.a = "saved-sound";
           sel.dataset.id = sp.id;
-          sel.textContent = `音效 · ${sp.name}`;
+          { const pl = packNameLabel(sp.name); sel.textContent = `音效 · ${pl.text}`; sel.title = sp.name; }
           const del = document.createElement("button");
           del.className = "hm-del";
           del.dataset.a = "del-sound";
@@ -7820,8 +8016,8 @@
           del.title = "删除此已保存音效包";
           del.textContent = "×";
           chip.append(sel, del);
-          savedWrap.appendChild(chip);
-        }
+          return chip;
+        });
       }
       if (note) {
         if (savedSkins.length || savedSounds.length) {
@@ -7834,6 +8030,7 @@
 
     setFreePlay(on) {
       this.freePlay = !!on;
+      if (this.view && this.view.host) this.view.host.style.setProperty("pointer-events", this.freePlay ? "auto" : "none", "important");
       const E = this.engine;
       if (!E) return;
       if (this.freePlay) {
@@ -7930,9 +8127,13 @@
       const shotP = this.loadShot();
       this.view = new View(this.env);
       this.engine = new Engine(this.view);
-      this.engine.speed = this.speeds[this.speedIx];
+      this.engine.speed = this.speed;
       this.sfx = new Sound(this.view.glassConfig);
       this.sfx.init();
+      if (audioResumePending) {
+        audioResumePending = false;
+        this.resumeAudioSession();
+      }
       // 若持久化配置选中了已保存的自定义音效包，启动时自动应用其 BPM 与音源
       const initCfg = this.view.glassConfig || {};
       if (initCfg.soundPack === "custom" && Array.isArray(initCfg.savedSoundPacks) && initCfg.savedSoundPacks.length) {
@@ -8221,7 +8422,10 @@
         this.unlockSound();
       }, true);
       // browsers only let audio start after a click/keypress on the page
-      on(window, "pointerdown", () => this.unlockSound(), true);
+      on(window, "pointerdown", (e) => {
+        this.unlockSound();
+        if (!this.freePlay && e.pointerType !== "touch" && e.button === 0 && this.engine && this.engine.started) this.view.pulse(e.clientX, e.clientY);
+      }, true);
       on(window, "mousedown", () => this.unlockSound(), true);
       on(window, "touchstart", () => this.unlockSound(), true);
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
@@ -8321,6 +8525,13 @@
           if (this.engine) this.engine.density = getDensity(this.view ? this.view.glassConfig : next);
           this._persistAudio();
           this.renderMenuUI();
+        } else if (a === "speed") {
+          const val = clamp(Number(inp.value) || 0.5, 0.1, 5);
+          this.speed = val;
+          speedMemory = val;
+          if (this.engine) this.engine.speed = val;
+          const lbl = this.view.hudStage.querySelector('[data-a="speed-val"]');
+          if (lbl) lbl.textContent = String(Math.round(val * 100) / 100) + "×";
         }
       });
       on(this.view.hudStage, "click", (e) => {
@@ -8332,7 +8543,6 @@
         else if (a === "replay") restart();
         else if (a === "more") this.toggleMenu();
         else if (a === "tab") this.setMenuTab(b.dataset.v);
-        else if (a === "explain") this.toggleExplain();
         else if (a === "hide") {
           this.toggleMenu(false);
           this.setHudHidden(true);
@@ -8394,15 +8604,13 @@
           else this.sfx.setTyping(!this.sfx.typingOn);
           this._persistAudio();
           setTimeout(() => this.renderSoundBtn(), 60);
-        } else if (a === "speed-set") {
-          this.speedIx = clamp(Number(b.dataset.v) || 0, 0, this.speeds.length - 1);
-          this.engine.speed = this.speeds[this.speedIx];
-          this.renderMenuUI();
         } else if (a === "pack") {
           const p = b.dataset.v || "groove";
           const next = Object.assign({}, (this.view && this.view.glassConfig) || window.__swarmGlassConfig || {}, {
             soundPack: p,
             activeSoundPackId: "",
+            customMusicUrl: "",
+            customTypingUrl: "",
           });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
@@ -8425,6 +8633,20 @@
         } else if (a === "ripples") {
           const base = window.__swarmGlassConfig || {};
           const next = Object.assign({}, base, { ripples: base.ripples === false });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "pen-cursor") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { showPenCursor: base.showPenCursor === false });
+          window.__swarmGlassConfig = next;
+          if (this.view) this.view.applyGlassConfig(next);
+          this._persistAudio();
+          this.renderMenuUI();
+        } else if (a === "cross-cursor") {
+          const base = window.__swarmGlassConfig || {};
+          const next = Object.assign({}, base, { showCrossCursor: base.showCrossCursor === false });
           window.__swarmGlassConfig = next;
           if (this.view) this.view.applyGlassConfig(next);
           this._persistAudio();
@@ -8700,6 +8922,8 @@
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
       try {
+        if (!this.tour) this._tourOn = false;
+        this.engine.tour = this.tour;
         this.engine.step(dt);
         if (this.tour) this.tourStep(dt);
         this.view.render(this.engine, dt);
@@ -8717,6 +8941,13 @@
     tourStep(dt) {
       const E = this.engine;
       if (!E.started) return;
+      if (!this._tourOn) {
+        this._tourOn = true;
+        this._tourWaitFrom = Math.max(1, E.backlog());
+        this._tourArmed = false;
+        this.tourV = 0;
+        this.tourAcc = 0;
+      }
       const g = this.env.geom();
       const maxY = this.env.scrollHeight() - g.vh;
       if (g.sy >= maxY - 1) {
@@ -8726,7 +8957,10 @@
       const den = (E && E.density) || DEFAULT_DENSITY;
       const crew = Math.max(den.min, E.cursors.filter((c) => !c.leaving).length);
       const backlog = E.backlog();
-      const target = backlog <= Math.max(4, crew * 0.6) ? 230 : backlog <= crew * 1.5 ? 80 : 0;
+      // 点击滚动后先只亮「滚动中」：等当前屏差不多重构完（剩余 ≤ 初始 backlog 的 10%）才起滚；
+      // 起滚后不再停车，一直滚到整页完成（拥挤时也保持最低巡航速度）
+      if (!this._tourArmed && backlog <= Math.max(4, Math.ceil(this._tourWaitFrom * 0.1))) this._tourArmed = true;
+      const target = !this._tourArmed ? 0 : backlog <= Math.max(4, crew * 0.6) ? 230 : backlog <= crew * 1.5 ? 80 : 60;
       this.tourV += (target - this.tourV) * Math.min(1, dt * 2.5);
       this.tourAcc += this.tourV * dt;
       if (this.tourAcc >= 1) {
@@ -8801,13 +9035,10 @@
       const hr = v.hudRoot || v.root;
       hr.querySelector('[data-a="live"]').hidden = false;
       hr.querySelector('[data-a="replay"]').hidden = false;
-      const ex = hr.querySelector('.hud [data-a="explain"]');
-      if (ex) ex.hidden = false;
       const tb = hr.querySelector('[data-a="tour"]');
       if (tb) tb.hidden = true;
       this.tour = false;
       this.renderMenuUI();
-      if (this.explainOn) this.renderExplainOverlay();
       if (this.recording && this.recState && this.recState.autoStopOnComplete) {
         setTimeout(() => {
           if (!this.dead && this.recording) this.stopRecording();
@@ -8895,6 +9126,8 @@
 
   let app = null;
   let lastShot = null;
+  let speedMemory = 0.5;
+  let audioResumePending = false;
   let liveCanvasStreams = [];
 
   function start() {
@@ -8931,8 +9164,14 @@
       a.view.host.remove();
       if (a.view.hudHost) a.view.hudHost.remove();
       if (a.sfx) a.sfx.close(0.1);
-      // rebuild from where the first run started so screenshot crops line up again
-      if (lastShot) a.env.scrollTo(lastShot.at.sy, lastShot.at.sx);
+      for (const st of liveCanvasStreams) {
+        try { st.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      }
+      liveCanvasStreams = [];
+      // 无论有没有截图，都回到本轮起点：在页面底部点「重构」不能还留在底部起跑（无 lastShot 时也要回顶）
+      const r0 = lastShot ? lastShot.at : { sy: 0, sx: 0 };
+      a.env.scrollTo(r0.sy, r0.sx);
+      audioResumePending = true;
     }
     start();
   }

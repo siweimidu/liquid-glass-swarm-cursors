@@ -370,7 +370,7 @@ function loadPackageMeta(root) {
       if (meta && typeof meta.name === 'string' && typeof meta.version === 'string') return meta;
     } catch (_) {}
   }
-  return { name: 'dsh-liquid-glass-cursors', version: '26.12.13' };
+  return { name: 'dsh-liquid-glass-cursors', version: '26.12.17' };
 }
 
 function loadIconData(root) {
@@ -410,7 +410,7 @@ function loadLocaleText(root) {
 
 function marketIndex(pkg, iconData, localeText) {
   const name = String(pkg.name || 'dsh-liquid-glass-cursors');
-  const version = String(pkg.version || '26.12.13');
+  const version = String(pkg.version || '26.12.17');
   let ts = 1700000000;
   try {
     const st = fs.statSync(new URL('./package.json', import.meta.url));

@@ -24,6 +24,7 @@
     };
 
     port.onMessage.addListener((msg) => {
+      if (engine.activePort !== port) return; // 旧连接迟到的 close/setMusic 等消息一律丢弃：不能杀死新会话
       if (!msg || typeof msg !== "object") return;
       switch (msg.cmd) {
         case "init":

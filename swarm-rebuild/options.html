@@ -231,7 +231,7 @@
     <div class="seg-row" role="radiogroup" aria-label="光标外形风格">
       <label class="seg"><input type="radio" name="cursorStyle" value="crystal" checked><strong>水晶</strong><small>纯透无色玻璃</small></label>
       <label class="seg"><input type="radio" name="cursorStyle" value="classic-glass"><strong>黑曜</strong><small>深核白边黑玻</small></label>
-      <label class="seg"><input type="radio" name="cursorStyle" value="vision"><strong>光环</strong><small>悬浮透镜圆环</small></label>
+      <label class="seg"><input type="radio" name="cursorStyle" value="vision"><strong>圆环</strong><small>悬浮透镜圆环</small></label>
       <label class="seg"><input type="radio" name="cursorStyle" value="sky-glass"><strong>冰蓝</strong><small>天蓝晶透玻璃</small></label>
       <label class="seg"><input type="radio" name="cursorStyle" value="rainbow"><strong>炫彩</strong><small>原版多姿多彩</small></label>
       <label class="seg"><input type="radio" name="cursorStyle" value="gold-glass"><strong>流金</strong><small>香槟琥珀流金</small></label>
@@ -251,8 +251,8 @@
         <input type="range" id="opt-cmin-rng" min="1" max="60" value="4">
       </label>
       <label class="vol-box">
-        <span class="vol-head"><span>游标上限（最多游标）</span><input type="number" id="opt-cmax-num" class="num-inp" min="1" max="120" value="32"></span>
-        <input type="range" id="opt-cmax-rng" min="1" max="120" value="32">
+        <span class="vol-head"><span>游标上限（最多游标）</span><input type="number" id="opt-cmax-num" class="num-inp" min="1" max="120" value="24"></span>
+        <input type="range" id="opt-cmax-rng" min="1" max="120" value="24">
       </label>
     </div>
 
@@ -284,6 +284,14 @@
         <div><span>点击与落位晶莹波纹</span><small>游标点击或元素定型时扩散微光波纹</small></div>
         <span class="switch"><input type="checkbox" id="opt-ripples" checked><span class="slider"></span></span>
       </label>
+      <label class="chk">
+        <div><span>绘制线条时显示钢笔图标</span><small>默认开启；关闭后绘制路径与线条时保持标准游标外形</small></div>
+        <span class="switch"><input type="checkbox" id="opt-pen-cursor" checked><span class="slider"></span></span>
+      </label>
+      <label class="chk">
+        <div><span>框选构图时显示准星图标</span><small>默认开启；关闭后拉框与测距时保持标准游标外形</small></div>
+        <span class="switch"><input type="checkbox" id="opt-cross-cursor" checked><span class="slider"></span></span>
+      </label>
     </div>
 
     <div class="custom-aud">
@@ -302,9 +310,12 @@
   <fieldset>
     <legend>双通道独立音频与音源风格</legend>
     <div class="seg-row" role="radiogroup" aria-label="音频风格包">
-      <label class="seg"><input type="radio" name="soundPack" value="groove" checked><strong>动感律动</strong><small>128 BPM 拨弦</small></label>
-      <label class="seg"><input type="radio" name="soundPack" value="upstream"><strong>原版空灵</strong><small>104 BPM E大调</small></label>
-      <label class="seg"><input type="radio" name="soundPack" value="lofi"><strong>Lo-Fi 夜晚</strong><small>96 BPM 柔暖琴</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="groove" checked><strong>动感律动</strong><small>每分钟128拍 拨弦</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="upstream"><strong>原版空灵</strong><small>每分钟104拍 空灵钢琴</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="lofi"><strong>深夜暖琴</strong><small>每分钟96拍 柔暖琴</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="星云漫步"><strong>星云漫步</strong><small>舒缓氛围 · 清透如玻璃</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="天际和鸣"><strong>天际和鸣</strong><small>空灵和声 · 漫游天际</small></label>
+      <label class="seg"><input type="radio" name="soundPack" value="原野追逐"><strong>原野追逐</strong><small>汉斯·季默 · 126.96s</small></label>
     </div>
     <div class="toggles" style="padding-top: 2px; border-top: 0;">
       <label class="chk">
@@ -328,7 +339,7 @@
       </div>
       <div class="aud-line">
         <input type="url" id="opt-custom-typing" placeholder="外置打字短音效 URL（<=2MB 本地上传或直链）" aria-label="外置打字短音效 URL">
-        <label class="file-btn"><button type="button">本地音效</button><input type="file" id="file-custom-typing" accept="audio/*"></label>
+        <label class="file-btn"><button type="button">本地打字声</button><input type="file" id="file-custom-typing" accept="audio/*"></label>
         <button type="button" id="clr-custom-typing">清空</button>
       </div>
     </div>

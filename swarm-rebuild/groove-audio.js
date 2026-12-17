@@ -1,9 +1,12 @@
 /*
  * Liquid Glass Cursors v5.0.0 — 共享多风格双通道音频引擎
- * 内置 3 套独立音频风格包 + 独立音量控制 + 本地上传/外链音源解码播放 + 录制音频流输出：
+ * 内置 6 套独立音频风格包（3 套合成 + 3 首实录曲）+ 独立音量控制 + 本地上传/外链音源解码播放 + 录制音频流输出：
  * 1. "groove"  : 128 BPM 清脆拨弦 / 毡槌钢琴律动 + 节拍重音机械打字（默认）
  * 2. "upstream": 104 BPM 上游原版 E 大调玻璃钢琴 + 3.2s 暖混响 + 原版机械打字
  * 3. "lofi"    :  96 BPM 深夜暖电钢 (Cmaj9->Am9->Fmaj9->G6/9) + 柔和木轴键音
+ * 4. "星云漫步":  157.9s 免版权氛围电音（The Cynic Project《Calm Ambient 1》，CC0）
+ * 5. "天际和鸣":  190.2s 免版权空灵和声（Vitalezzz《Celestial Harmony》，CC0）
+ * 6. "原野追逐": 126.96s 电影原声（用户提供）
  */
 (() => {
   "use strict";
@@ -12,7 +15,12 @@
   const PENTA = [0, 2, 4, 7, 9];
   const BASE_E4 = 64;
   const BASE_E2 = 40;
-  const VALID_PACKS = new Set(["groove", "upstream", "lofi"]);
+  const VALID_PACKS = new Set(["groove", "upstream", "lofi", "星云漫步", "天际和鸣", "原野追逐"]);
+  const TRACK_PACKS = Object.freeze({
+    "星云漫步": Object.freeze({ file: "assets/music/星云漫步.mp3", gain: 0.95, offset: 43, loopEnd: 154.09 }),
+    "天际和鸣": Object.freeze({ file: "assets/music/天际和鸣.mp3", gain: 0.5, offset: 10, loopEnd: 180 }),
+    "原野追逐": Object.freeze({ file: "assets/music/原野追逐.mp3", gain: 0.65, offset: 40, loopEnd: 120 }),
+  });
 
   const GROOVE_CHORDS = [
     { root: 40, notes: [64, 66, 68, 71, 76, 71] }, // Eadd9
@@ -82,6 +90,9 @@
       this._customMusicBuf = null;
       this._customTypingBuf = null;
       this._customMusicSrc = null;
+      this._trackBufs = new Map();
+      this._trackLoading = new Map();
+      this._trackSrc = null;
       this._loadedMusicUrl = "";
       this._loadedTypingUrl = "";
 
@@ -198,6 +209,7 @@
       }, 0);
       this.resume();
       this._refreshCustomBuffers();
+      this._preloadTracks();
       return true;
     }
 
@@ -241,6 +253,7 @@
       }
       this.resume();
       this._refreshCustomBuffers();
+      this._preloadTracks();
     }
 
     get blocked() {
@@ -301,21 +314,61 @@
       node.gain.setTargetAtTime(targetGain, t, 0.035);
     }
 
+    _restoreGains() {
+      if (!this.ctx) return;
+      const t = this.now();
+      if (this.out) {
+        this.out.gain.cancelScheduledValues(t);
+        this.out.gain.setTargetAtTime(0.9, t, 0.025);
+      }
+      if (this.bedBus) {
+        this.bedBus.gain.cancelScheduledValues(t);
+        this.bedBus.gain.setTargetAtTime(1.0, t, 0.03);
+      }
+    }
+
     setMusic(on) {
       this.musicOn = !!on;
+      if (!this.ctx) this.init();
       this._ramp(this.musicBus, this._musicTarget());
       if (this.musicOn) {
+        this._restoreGains();
         this.resume();
-        if (this.playingGroove && this._customMusicBuf && !this._customMusicSrc) this._startCustomMusic();
+        if (!this.playingGroove) {
+          this.start();
+          if (!this.playingGroove) {
+            clearTimeout(this._musicRetryT);
+            this._musicRetryT = setTimeout(() => {
+              if (this.musicOn && !this.playingGroove) this.start();
+            }, 120);
+          }
+        } else if (this._customMusicBuf && !this._customMusicSrc) {
+          this._startCustomMusic();
+        } else if (TRACK_PACKS[this.soundPack]) {
+          if (!this._trackSrc) this._startTrackMusic(this.soundPack);
+        } else if (this.soundPack !== "upstream" && !this._customMusicBuf && !this._schedTimer) {
+          this.grooveBase = this.now() + 0.02;
+          this.nextStep = 0;
+          this.scheduleUntil(this.now() + 2.0);
+          this._startScheduler();
+        }
       } else {
+        clearTimeout(this._musicRetryT);
+        this._stopScheduler();
+        this._stopTrackMusic();
         this._stopCustomMusic();
+        this.playingGroove = false;
       }
     }
 
     setTyping(on) {
       this.typingOn = !!on;
+      if (!this.ctx) this.init();
       this._ramp(this.sfxBus, this._sfxTarget());
-      if (this.typingOn) this.resume();
+      if (this.typingOn) {
+        this._restoreGains();
+        this.resume();
+      }
     }
 
     setVolumes(musicVol, typingVol) {
@@ -326,17 +379,40 @@
     }
 
     setSoundPack(pack) {
-      if (!VALID_PACKS.has(pack) || pack === this.soundPack) return;
+      if (!VALID_PACKS.has(pack)) return;
+      const changed = pack !== this.soundPack;
       this.soundPack = pack;
       this.bpm = this._packBpm(pack);
+      if (!this.ctx) this.init();
+      this.resume();
+      if (changed) {
+        this._stopTrackMusic();
+        this._stopCustomMusic();
+        this._renewMusicBus();
+      }
       if (this.verbWet && this.ctx) {
         this.verbWet.gain.setTargetAtTime(pack === "upstream" ? 0.45 : pack === "lofi" ? 0.34 : 0.22, this.now(), 0.05);
       }
+      if (this.musicOn) this._restoreGains();
       this._ramp(this.musicBus, this._musicTarget());
       this._ramp(this.sfxBus, this._sfxTarget());
-      if (this.playingGroove) {
+      if (this.musicOn && (changed || !this.playingGroove || (!TRACK_PACKS[pack] && !this._schedTimer && pack !== "upstream" && !this._customMusicBuf))) {
+        this.playingGroove = true;
         this._stopScheduler();
-        if (pack !== "upstream" && !this._customMusicBuf) {
+        if (TRACK_PACKS[pack]) {
+          this._startTrackMusic(pack);
+        } else if (this._customMusicBuf) {
+          if (!this._customMusicSrc) this._startCustomMusic();
+        } else if (pack === "upstream") {
+          const wasRunning = !!(this.ctx && this.ctx.state === "running");
+          this.intro();
+          if (!wasRunning) {
+            clearTimeout(this._musicRetryT);
+            this._musicRetryT = setTimeout(() => {
+              if (this.musicOn && this.playingGroove && this.soundPack === "upstream") this.intro();
+            }, 120);
+          }
+        } else {
           this.grooveBase = this.now() + 0.02;
           this.nextStep = 0;
           this.scheduleUntil(this.now() + 2.0);
@@ -360,6 +436,85 @@
       } catch (_) {
         return null;
       }
+    }
+
+    _trackUrl(id) {
+      const p = TRACK_PACKS[id] && TRACK_PACKS[id].file;
+      if (!p) return "";
+      try {
+        if (globalThis.chrome && chrome.runtime && typeof chrome.runtime.getURL === "function") return chrome.runtime.getURL(p);
+      } catch (_) {}
+      return p;
+    }
+
+    _loadTrackBuffer(id) {
+      if (this._trackBufs.has(id)) return Promise.resolve(this._trackBufs.get(id));
+      if (this._trackLoading.has(id)) return this._trackLoading.get(id);
+      const url = this._trackUrl(id);
+      if (!url || !this.ctx || typeof fetch !== "function") return Promise.resolve(null);
+      const p = this._decodeUrl(url)
+        .then((buf) => { if (buf) this._trackBufs.set(id, buf); return buf; })
+        .catch(() => null)
+        .finally(() => this._trackLoading.delete(id));
+      this._trackLoading.set(id, p);
+      return p;
+    }
+
+    _preloadTracks() {
+      if (!this.ctx || this.clockOverride != null) return;
+      for (const id of Object.keys(TRACK_PACKS)) this._loadTrackBuffer(id);
+    }
+
+    _startTrackMusic(id) {
+      this._stopTrackMusic();
+      if (!this.ctx || !this.musicBus) return;
+      const buf = this._trackBufs.get(id);
+      if (!buf) {
+        this._loadTrackBuffer(id).then((b) => {
+          if (b && this.soundPack === id && this.musicOn && this.playingGroove) this._startTrackMusic(id);
+        });
+        return;
+      }
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const spec = TRACK_PACKS[id] || {};
+        if (spec.loopEnd) src.loopEnd = Math.min(spec.loopEnd, buf.duration);
+        const off = Math.max(0, Math.min(spec.offset || 0, buf.duration));
+        if (off) src.loopStart = off;
+        const g = this.ctx.createGain();
+        const t = this.now();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(spec.gain || 0.8, t + 0.35);
+        src.connect(g); g.connect(this.musicBus); src.start(t, off);
+        this._trackSrc = { src, g, id };
+      } catch (_) {}
+    }
+
+    _stopTrackMusic() {
+      const cur = this._trackSrc;
+      if (!cur) return;
+      this._trackSrc = null;
+      try {
+        const t = this.now();
+        cur.g.gain.cancelScheduledValues(t);
+        cur.g.gain.setTargetAtTime(0.0001, t, 0.06);
+        cur.src.stop(t + 0.25);
+      } catch (_) {}
+    }
+
+    _renewMusicBus() {
+      if (!this.ctx || !this.master) return;
+      const old = this.musicBus;
+      try { if (old) old.disconnect(); } catch (_) {}
+      try { if (this.verbWet) this.verbWet.disconnect(); } catch (_) {}
+      const mb = this.ctx.createGain(); mb.gain.value = this._musicTarget();
+      const bed = this.ctx.createGain(); bed.gain.value = 1.0;
+      const drum = this.ctx.createGain(); drum.gain.value = 1.0;
+      bed.connect(mb); drum.connect(mb); mb.connect(this.master);
+      if (this.verbWet) this.verbWet.connect(mb);
+      this.musicBus = mb; this.bedBus = bed; this.drumBus = drum;
+      try { if (old) old.gain.value = 0; } catch (_) {}
     }
 
     _refreshCustomBuffers() {
@@ -412,6 +567,7 @@
     }
 
     _stopCustomMusic() {
+      this._stopTrackMusic();
       const cur = this._customMusicSrc;
       if (!cur) return;
       this._customMusicSrc = null;
@@ -733,7 +889,7 @@
     }
 
     scheduleUntil(untilTime) {
-      if (!this.playingGroove || !this.readyMusic() || this._customMusicBuf) return;
+      if (!this.playingGroove || !this.readyMusic() || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
       if (this.soundPack === "upstream") return;
       const maxHorizon = Math.max(untilTime, this.now());
       const barDur = this._stepDur() * 16;
@@ -792,7 +948,7 @@
 
     _startScheduler() {
       this._stopScheduler();
-      if (this.clockOverride != null || this.soundPack === "upstream" || this._customMusicBuf) return;
+      if (this.clockOverride != null || this.soundPack === "upstream" || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
       this._schedTimer = setInterval(() => {
         if (!this.playingGroove) return;
         this.scheduleUntil(this.now() + 2.0);
@@ -808,6 +964,11 @@
 
     intro() {
       if (!this.readyMusic()) return;
+      if (TRACK_PACKS[this.soundPack]) {
+        this.playingGroove = true;
+        this._startTrackMusic(this.soundPack);
+        return;
+      }
       if (this._customMusicBuf) {
         this.playingGroove = true;
         this._startCustomMusic();
@@ -875,6 +1036,10 @@
       this.nextStep = 0;
       this.playingGroove = true;
 
+      if (TRACK_PACKS[this.soundPack]) {
+        this._startTrackMusic(this.soundPack);
+        return;
+      }
       if (this._customMusicBuf) {
         if (!this._customMusicSrc) this._startCustomMusic();
         return;
@@ -897,7 +1062,7 @@
 
     place(kind, x, y, w, h, vw, vh, fs = 0) {
       if (kind === "text" || kind === "edit" || kind === "line") return;
-      if (!this.readyMusic() || this._customMusicBuf) return;
+      if (!this.readyMusic() || this._customMusicBuf || TRACK_PACKS[this.soundPack]) return;
 
       const area = (w * h) / Math.max(1, vw * vh);
       const pan = this._pan(x, vw);

@@ -3,6 +3,16 @@
 
 const ALL = ["<all_urls>"];
 const $ = (s) => document.querySelector(s);
+function normalizePackName(raw, fallback = "自定义扩展包") {
+  if (typeof raw !== "string") return fallback;
+  let s = raw;
+  try { s = s.normalize("NFC"); } catch (_) {}
+  s = s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!s) return fallback;
+  const cps = Array.from(s);
+  if (cps.length > 40) return cps.slice(0, 39).join("") + "…";
+  return s;
+}
 const radios = [...document.querySelectorAll('input[name="mode"]')];
 const presetRadios = [...document.querySelectorAll('input[name="preset"]')];
 const themeRadios = [...document.querySelectorAll('input[name="theme"]')];
@@ -20,6 +30,8 @@ const chkRefract = $("#opt-refraction");
 const chkDisp = $("#opt-dispersion");
 const chkRulers = $("#opt-rulers");
 const chkRipples = $("#opt-ripples");
+const chkPenCursor = $("#opt-pen-cursor");
+const chkCrossCursor = $("#opt-cross-cursor");
 const chkMusic = $("#opt-music");
 const chkTyping = $("#opt-typing");
 const rngMusicVol = $("#opt-music-vol");
@@ -48,12 +60,14 @@ const DEFAULT_GLASS = {
   soundPack: "groove",
   swarmDensity: "standard",
   cursorMin: 4,
-  cursorMax: 32,
+  cursorMax: 24,
   skipIntro: false,
   refraction: true,
   dispersion: true,
   showRulers: true,
   ripples: true,
+  showPenCursor: true,
+  showCrossCursor: true,
   musicOn: true,
   typingOn: true,
   musicVol: 0.85,
@@ -212,7 +226,7 @@ async function renderGlass() {
   for (const r of soundPackRadios) r.checked = r.value === (cfg.soundPack || "groove");
   for (const r of densityRadios) r.checked = r.value === (cfg.swarmDensity || "standard");
   const cmin = Math.max(1, Math.min(120, Math.round(typeof cfg.cursorMin === "number" ? cfg.cursorMin : 4)));
-  const cmax = Math.max(cmin, Math.min(120, Math.round(typeof cfg.cursorMax === "number" ? cfg.cursorMax : 32)));
+  const cmax = Math.max(cmin, Math.min(120, Math.round(typeof cfg.cursorMax === "number" ? cfg.cursorMax : 24)));
   if (rngCMin) rngCMin.value = String(Math.min(60, cmin));
   if (numCMin) numCMin.value = String(cmin);
   if (rngCMax) rngCMax.value = String(cmax);
@@ -228,6 +242,8 @@ async function renderGlass() {
   }
   if (chkRulers) chkRulers.checked = !!cfg.showRulers;
   if (chkRipples) chkRipples.checked = !!cfg.ripples;
+  if (chkPenCursor) chkPenCursor.checked = cfg.showPenCursor !== false;
+  if (chkCrossCursor) chkCrossCursor.checked = cfg.showCrossCursor !== false;
   if (chkMusic) chkMusic.checked = !!cfg.musicOn;
   if (chkTyping) chkTyping.checked = !!cfg.typingOn;
   const mv = Math.round((typeof cfg.musicVol === "number" ? cfg.musicVol : 0.85) * 100);
@@ -308,7 +324,7 @@ for (const r of densityRadios) {
 async function updateBounds(nextMin, nextMax, changed) {
   const cur = await loadGlassConfig();
   let cmin = Math.max(1, Math.min(120, Math.round(nextMin ?? cur.cursorMin ?? 4)));
-  let cmax = Math.max(1, Math.min(120, Math.round(nextMax ?? cur.cursorMax ?? 32)));
+  let cmax = Math.max(1, Math.min(120, Math.round(nextMax ?? cur.cursorMax ?? 24)));
   if (changed === "min" && cmin > cmax) cmax = cmin;
   if (changed === "max" && cmax < cmin) cmin = cmax;
   if (cmax < cmin) cmax = cmin;
@@ -330,6 +346,8 @@ if (chkRefract) chkRefract.addEventListener("change", () => saveGlass({ refracti
 if (chkDisp) chkDisp.addEventListener("change", () => saveGlass({ dispersion: chkDisp.checked }));
 if (chkRulers) chkRulers.addEventListener("change", () => saveGlass({ showRulers: chkRulers.checked }));
 if (chkRipples) chkRipples.addEventListener("change", () => saveGlass({ ripples: chkRipples.checked }));
+if (chkPenCursor) chkPenCursor.addEventListener("change", () => saveGlass({ showPenCursor: chkPenCursor.checked }));
+if (chkCrossCursor) chkCrossCursor.addEventListener("change", () => saveGlass({ showCrossCursor: chkCrossCursor.checked }));
 if (chkMusic) chkMusic.addEventListener("change", () => saveGlass({ musicOn: chkMusic.checked }));
 if (chkTyping) chkTyping.addEventListener("change", () => saveGlass({ typingOn: chkTyping.checked }));
 if (rngMusicVol) {
@@ -377,7 +395,7 @@ if (fileCustomPack) {
       const skins = Array.isArray(cur.savedSkins) ? [...cur.savedSkins] : [];
       const sounds = Array.isArray(cur.savedSoundPacks) ? [...cur.savedSoundPacks] : [];
       if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(file.name)) {
-        const name = (file.name || "自定义 SVG").replace(/\.svg$/i, "").slice(0, 28);
+        const name = normalizePackName((file.name || "").replace(/\.svg$/i, ""), "自定义 SVG 光标");
         const existingIdx = skins.findIndex((s) => s.name === name);
         const id = existingIdx >= 0 ? skins[existingIdx].id : `skin_${Date.now().toString(36)}`;
         const entry = { id, name, svg: text, hotspot: [5, 4] };
@@ -393,7 +411,7 @@ if (fileCustomPack) {
           say("JSON 格式不符合规范：请包含 cursor 或 audio 字段。");
           return;
         }
-        const name = (typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : file.name.replace(/\.json$/i, "")).slice(0, 28);
+        const name = normalizePackName(typeof obj.name === "string" ? obj.name : file.name.replace(/\.json$/i, ""), "自定义扩展包");
         const patch = { customPackJson: text };
         if (obj.cursor && obj.cursor.svg) {
           const existingIdx = skins.findIndex((s) => s.name === name);
@@ -406,7 +424,7 @@ if (fileCustomPack) {
           patch.activeSkinId = id;
           patch.cursorStyle = "custom";
         }
-        if (obj.audio && typeof obj.audio === "object") {
+        if (obj.audio && typeof obj.audio === "object" && ((obj.audio.musicUrl || "").trim() || (obj.audio.typingUrl || "").trim())) {
           const existingIdx = sounds.findIndex((p) => p.name === name);
           const id = existingIdx >= 0 ? sounds[existingIdx].id : `snd_${Date.now().toString(36)}`;
           const bpm = Number(obj.audio.bpm);

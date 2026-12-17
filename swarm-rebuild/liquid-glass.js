@@ -21,14 +21,14 @@
     "#0D99FF", "#FF3B30", "#34C759", "#AF52DE", "#FF9500",
     "#FF2D55", "#00C7BE", "#5856D6", "#EAB308", "#06B6D4",
   ]);
-  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "custom"]);
+  const SOUND_PACKS = Object.freeze(["groove", "upstream", "lofi", "星云漫步", "天际和鸣", "原野追逐", "custom"]);
 
   const DEFAULT_CONFIG = Object.freeze({
     preset: "clear",          // "clear" | "frosted" | "minimal"
     theme: "auto",            // "auto" | "light" | "dark"
     swarmDensity: "standard", // "standard" (24) | "dense" (48) | "mega" (72) | "ultra" (120)
     cursorMin: 4,             // 游标数量下限（1..120）
-    cursorMax: 32,            // 游标数量上限（cursorMin..120）
+    cursorMax: 24,            // 游标数量上限（cursorMin..120，与标准档位 24 一致）
     skipIntro: false,         // 是否跳过开场围绕网站图标旋转动画，直接建站
     cursorStyle: "crystal",   // "crystal" | "classic-glass" | "vision" | "sky-glass" | "custom"
     cursorScale: 1.2,         // 游标显示缩放倍率 (0.7..2.0，默认 1.2× 更清晰)
@@ -41,6 +41,8 @@
     dispersion: true,         // 边缘棱镜 RGB 分光色散
     showRulers: true,         // 自适应极薄液态玻璃标尺
     ripples: true,            // 点击与落位晶莹波纹
+    showPenCursor: true,      // 绘制线条/路径时显示钢笔光标（默认开启）
+    showCrossCursor: true,    // 拉框/测距时显示十字准星光标（默认开启）
     musicOn: true,            // 128 BPM 律动背景音乐 (M)
     typingOn: true,           // 打字与点击交互音效 (K)
     recordShowHud: false,     // 录制视频中是否包含底部控制栏 (默认否: 屏幕可见但成片纯净)
@@ -87,6 +89,17 @@
     return clean;
   }
 
+  function normalizePackName(raw, fallback = "自定义扩展包") {
+    if (typeof raw !== "string") return fallback;
+    let s = raw;
+    try { s = s.normalize("NFC"); } catch (_) {}
+    s = s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!s) return fallback;
+    const cps = Array.from(s);
+    if (cps.length > 40) return cps.slice(0, 39).join("") + "…";
+    return s;
+  }
+
   function parseCustomPack(rawText, filename = "") {
     if (typeof rawText !== "string" || !rawText.trim()) return null;
     const text = rawText.trim();
@@ -94,7 +107,7 @@
     if (/^\s*(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text) || /\.svg$/i.test(filename)) {
       const svg = sanitizeSvgMarkup(text);
       if (!svg) return null;
-      const baseName = (filename || "自定义 SVG 光标").replace(/\.svg$/i, "");
+      const baseName = normalizePackName((filename || "").replace(/\.svg$/i, ""), "自定义 SVG 光标");
       return {
         format: "liquid-glass-cursors-pack/v1",
         name: baseName,
@@ -128,7 +141,7 @@
       if (!cursor && !audio) return null;
       return {
         format: obj.format || "liquid-glass-cursors-pack/v1",
-        name: typeof obj.name === "string" && obj.name.trim() ? obj.name.trim() : "自定义扩展包",
+        name: normalizePackName(obj.name, "自定义扩展包"),
         cursor,
         audio,
       };
@@ -178,9 +191,14 @@
     const swarmDensity = src.swarmDensity in DENSITY_PROFILES ? src.swarmDensity : DEFAULT_CONFIG.swarmDensity;
     const baseProf = DENSITY_PROFILES[swarmDensity];
     const rawMin = typeof src.cursorMin === "number" && !Number.isNaN(src.cursorMin) ? Math.round(src.cursorMin) : baseProf.min;
-    const cursorMin = Math.max(1, Math.min(120, rawMin));
+    let cursorMin = Math.max(1, Math.min(120, rawMin));
     const rawMax = typeof src.cursorMax === "number" && !Number.isNaN(src.cursorMax) ? Math.round(src.cursorMax) : baseProf.max;
-    const cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
+    let cursorMax = Math.max(cursorMin, Math.min(120, rawMax));
+    // 旧版默认把 cursorMax 写成 32（和「轻量 24」的档位文案不一致）：老存档的 4/32 视为未自定义，回落档位
+    if (swarmDensity === "standard" && cursorMin === 4 && cursorMax === 32) {
+      cursorMin = baseProf.min;
+      cursorMax = baseProf.max;
+    }
     const skipIntro = typeof src.skipIntro === "boolean" ? src.skipIntro : DEFAULT_CONFIG.skipIntro;
     const cursorStyle = CURSOR_STYLES.includes(src.cursorStyle) ? src.cursorStyle : DEFAULT_CONFIG.cursorStyle;
     const cursorScale =
@@ -201,6 +219,8 @@
           ? false
           : DEFAULT_CONFIG.showRulers;
     const ripples = typeof src.ripples === "boolean" ? src.ripples : DEFAULT_CONFIG.ripples;
+    const showPenCursor = typeof src.showPenCursor === "boolean" ? src.showPenCursor : DEFAULT_CONFIG.showPenCursor;
+    const showCrossCursor = typeof src.showCrossCursor === "boolean" ? src.showCrossCursor : DEFAULT_CONFIG.showCrossCursor;
     const musicOn = typeof src.musicOn === "boolean" ? src.musicOn : DEFAULT_CONFIG.musicOn;
     const typingOn = typeof src.typingOn === "boolean" ? src.typingOn : DEFAULT_CONFIG.typingOn;
     const recordShowHud = typeof src.recordShowHud === "boolean" ? src.recordShowHud : DEFAULT_CONFIG.recordShowHud;
@@ -250,6 +270,8 @@
       dispersion,
       showRulers,
       ripples,
+      showPenCursor,
+      showCrossCursor,
       musicOn,
       typingOn,
       recordShowHud,
@@ -960,6 +982,7 @@
     SAMPLE_PACK_JSON,
     sanitizeConfig,
     parseCustomPack,
+    normalizePackName,
     resolveCustomSvg,
     sanitizeSvgMarkup,
     createDefsMarkup,

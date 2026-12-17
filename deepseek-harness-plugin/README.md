@@ -1,6 +1,6 @@
 # dsh-liquid-glass-cursors · DeepSeek Harness 侧边栏液态玻璃游标插件
 
-`dsh-liquid-glass-cursors`（v26.12.13）是面向 **DeepSeek Harness (dsh)** 的原生插件包：在 AI 开发或修改任意网页时，Harness 右侧栏浏览器会自动打开当前开发页，**从空白蓝图用苹果风无色水晶「液态玻璃游标群」把页面一笔一笔搭建出来**——**零按钮、不侵入源码文件、完成后 450ms 自动退场恢复纯净可交互页面**，只在 HTML / CSS / JS / 图片等静态资源再次修改时自动重播。
+`dsh-liquid-glass-cursors`（v26.12.17）是面向 **DeepSeek Harness (dsh)** 的原生插件包：在 AI 开发或修改任意网页时，Harness 右侧栏浏览器会自动打开当前开发页，**从空白蓝图用苹果风无色水晶「液态玻璃游标群」把页面一笔一笔搭建出来**——**零按钮、不侵入源码文件、完成后 450ms 自动退场恢复纯净可交互页面**，只在 HTML / CSS / JS / 图片等静态资源再次修改时自动重播。
 
 ---
 

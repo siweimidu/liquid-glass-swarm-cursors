@@ -1,0 +1,20 @@
+液态玻璃游标 · 新增内置音乐授权说明
+
+1) 星云漫步（原文件 calm_ambient_1.mp3）
+   原曲名：Calm Ambient 1 (Synthwave 4k)
+   作者：The Cynic Project（cynicmusic.com / pixelsphere.org）
+   来源：https://opengameart.org/content/calm-ambient-1-synthwave-4k
+   授权：CC0 1.0 Public Domain（https://creativecommons.org/publicdomain/zero/1.0/）
+   用途：内置音频风格包「星云漫步」；从 43s 起播放（offset=43），loopEnd=154.09s
+
+2) 天际和鸣（原文件 celestial_harmony.mp3）
+   原曲名：Celestial Harmony
+   作者：Vitalezzz
+   来源：https://opengameart.org/content/celestial-harmony
+   授权：CC0 1.0 Public Domain（https://creativecommons.org/publicdomain/zero/1.0/）
+   用途：内置音频风格包「天际和鸣」；从 10s 起播放（offset=10），loopEnd=180s
+
+3) 原野追逐（原曲：Cornfield Chase，Hans Zimmer；原文件 原野追逐.mp3）
+   原曲名：Cornfield Chase（原野追逐）
+   来源：用户提供本地文件（微信文件 2026-12）
+   用途：内置音频风格包「原野追逐」；从 40s 起播放（offset=40），loopEnd=120s，duration 126.96s
